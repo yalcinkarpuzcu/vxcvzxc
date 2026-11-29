@@ -81,6 +81,7 @@ export default function Editor({ id }) {
     ]);
 
   const girdi = {
+    minWidth: 0,
     backgroundColor: t.bos,
     color: t.yazi,
     borderRadius: 12,
@@ -157,7 +158,7 @@ export default function Editor({ id }) {
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <Yazi kalin boy={16}>Miktar takibi</Yazi>
-              <Yazi soluk boy={13}>Yaptım/yapmadım yerine sayı (8 bardak su, 20 sayfa)</Yazi>
+              <Yazi soluk boy={13}>Yaptım/yapmadım yerine sayı (örn. 8 bardak)</Yazi>
             </View>
             <Switch value={miktar} onValueChange={setMiktar} trackColor={{ true: t.ana }} />
           </View>

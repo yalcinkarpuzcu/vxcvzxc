@@ -32,7 +32,7 @@ function Satir({ h, logs, bugun }) {
   if (h.tur === 'haftada') {
     alt = `Bu hafta ${S.buHaftaSayisi(h, logs, bugun)}/${h.n}` + (sr.mevcut ? `  ·  🔥 ${sr.mevcut} hafta` : '');
   } else {
-    alt = sr.mevcut ? `🔥 ${sr.mevcut} gündür üst üste` : S.sikliYazi(h);
+    alt = sr.mevcut ? (h.hedef ? `🔥 ${sr.mevcut} gün` : `🔥 ${sr.mevcut} gündür üst üste`) : S.sikliYazi(h);
   }
   if (izinli) alt = 'İzinli gün: seri bozulmaz';
 
@@ -126,7 +126,7 @@ function KiloKart({ bugun }) {
           keyboardType="decimal-pad"
           placeholder="örn. 78,4"
           placeholderTextColor={t.soluk}
-          style={{ flex: 1, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 18, marginRight: 10 }}
+          style={{ flex: 1, minWidth: 0, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 18, marginRight: 10 }}
         />
         <Dugme baslik={mevcut != null ? 'Güncelle' : 'Kaydet'} onPress={kaydet} devre={parseKg(metin) == null} />
       </View>

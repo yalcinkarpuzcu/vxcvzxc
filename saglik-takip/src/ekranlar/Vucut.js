@@ -65,7 +65,7 @@ export default function Vucut() {
     else tahYazi = 'Tahmin için en az 10 günlük, 4 ölçümlük veri gerekli.';
   }
 
-  const girdi = { backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 18 };
+  const girdi = { minWidth: 0, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 18 };
   const ok = (s, f, devre) => (
     <Pressable onPress={f} disabled={devre} hitSlop={10} style={{ paddingHorizontal: 14, opacity: devre ? 0.25 : 1 }}>
       <Text style={{ color: t.yazi, fontSize: 24 }}>{s}</Text>
