@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Sağlık Takip",
+    "slug": "saglik-takip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundImage": "./assets/android-icon-background.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.yalcin.saglik.takip"
+    },
+    "owner": "yalcink",
+    "plugins": [
+      "expo-notifications"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bd66964f-5d56-4118-906d-6c225a8dacd6"
+      }
+    }
+  }
+}
