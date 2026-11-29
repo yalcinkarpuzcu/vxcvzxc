@@ -9,7 +9,7 @@ const bos = () => ({
   habits: [],
   logs: {},
   weights: {},
-  settings: { hedefKilo: null, apiAnahtar: '', kcalHedef: null },
+  settings: { hedefKilo: null, apiAnahtar: '', kcalHedef: null, kurulumTamam: false, bardakMl: 250, haftalikBildirim: true, yemekTercih: { diyet: 'her', haric: [] } },
   profil: { yas: null, cinsiyet: null, boy: null, aktivite: 'hafif' },
   antrenman: { plan: {}, seanslar: [], ozelHareketler: [] },
   yemek: { ogunler: {}, su: {}, kayitli: [], plan: {} },
@@ -42,7 +42,12 @@ export function DataProvider({ children }) {
       .then((s) => {
         let d = bos();
         try {
-          if (s) d = birlestir(JSON.parse(s));
+          if (s) {
+            const p = JSON.parse(s);
+            d = birlestir(p);
+            // Eski sürümden gelen kullanıcıya kurulum sihirbazını zorlama
+            if (!(p.settings && 'kurulumTamam' in p.settings)) d.settings.kurulumTamam = true;
+          }
         } catch (e) {}
         if (canli) setData(d);
       })
@@ -144,6 +149,33 @@ export function DataProvider({ children }) {
           const plan = { ...d.yemek.plan };
           for (const g of gunListesi) plan[g] = (plan[g] || []).filter((k) => k.yenildi);
           return { ...d, yemek: { ...d.yemek, plan } };
+        }),
+      planKalemGuncelle: (gun, id, carpan) =>
+        setData((d) => {
+          const liste = d.yemek.plan[gun] || [];
+          const k = liste.find((x) => x.id === id);
+          if (!k || k.yenildi) return d;
+          const c0 = k.carpan || 1;
+          const o = carpan / c0;
+          const temel = k.porsiyonTemel || String(k.porsiyon || '').split(' × ')[0];
+          const yeni = {
+            ...k,
+            carpan,
+            kcal: Math.round(k.kcal * o),
+            protein: Math.round(k.protein * o * 10) / 10,
+            karb: Math.round(k.karb * o * 10) / 10,
+            yag: Math.round(k.yag * o * 10) / 10,
+            porsiyonTemel: temel,
+            porsiyon: temel ? (carpan === 1 ? temel : `${temel} × ${String(carpan).replace('.', ',')}`) : '',
+          };
+          return { ...d, yemek: { ...d.yemek, plan: { ...d.yemek.plan, [gun]: liste.map((x) => (x.id === id ? yeni : x)) } } };
+        }),
+      planOgunDegistir: (gun, ogun, kalemler) =>
+        setData((d) => {
+          const liste = d.yemek.plan[gun] || [];
+          const tut = liste.filter((k) => k.ogun !== ogun || k.yenildi);
+          const yeni = kalemler.map((k) => ({ ...k, id: yeniId() }));
+          return { ...d, yemek: { ...d.yemek, plan: { ...d.yemek.plan, [gun]: [...tut, ...yeni] } } };
         }),
       planYenildiDegis: (gun, id) =>
         setData((d) => {

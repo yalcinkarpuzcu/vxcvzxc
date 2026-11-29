@@ -118,13 +118,18 @@ export function ilerlemeOnerisi(onc, hedefTekrar) {
   return { kg: kg + 2.5, metin: `Geçen sefer tüm setleri tamamladın → ${kg + 2.5} kg dene` };
 }
 
+// Aynı antrenmanı hem saat hem elle kaydettiysen iki kez sayılmasın: günün büyük olanı alınır.
+export function gunAntrenmanDk(seanslar, saatGunler, gun) {
+  let elle = 0;
+  let saat = 0;
+  for (const s of seanslar) if (s.gun === gun) elle += s.sureDk || 0;
+  for (const a of ((saatGunler || {})[gun] || {}).antrenman || []) saat += a.dk || 0;
+  return Math.max(elle, saat);
+}
+
 export function haftalikDakika(seanslar, saatGunler, haftaBas) {
   let dk = 0;
-  for (let i = 0; i < 7; i++) {
-    const g = gunEkle(haftaBas, i);
-    for (const s of seanslar) if (s.gun === g) dk += s.sureDk || 0;
-    for (const a of ((saatGunler || {})[g] || {}).antrenman || []) dk += a.dk || 0;
-  }
+  for (let i = 0; i < 7; i++) dk += gunAntrenmanDk(seanslar, saatGunler, gunEkle(haftaBas, i));
   return dk;
 }
 

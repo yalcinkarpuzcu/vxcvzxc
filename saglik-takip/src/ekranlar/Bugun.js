@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, Pressable, TextInput, Keyboard } from 'react-native';
+import { ScrollView, View, Text, Pressable, TextInput, Keyboard, Modal, Vibration } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema, RENKLER } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bar, SayiModal } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bar, SayiModal, BaslikSatiri } from '../ui';
 import { hazirlik } from '../hazirlik';
 import { gunAnahtar, uzunTarih, haftaGunu } from '../dates';
 import { hareketAdi } from '../antrenmanlib';
 import { OGUN_ADLARI } from '../yemeklib';
+import { analiz } from '../profil';
 import * as S from '../streak';
 import { useNav } from '../nav';
 import { siraliNoktalar, trendHesapla, parseKg } from '../kilo';
@@ -23,14 +24,27 @@ const ORNEKLER = [
 function Satir({ h, logs, bugun }) {
   const t = useTema();
   const { girdiYaz } = useVeri();
-  const { openDetay } = useNav();
+  const { openDetay, openEditor, toast } = useNav();
   const [sayiModal, setSayiModal] = useState(false);
+  const [menu, setMenu] = useState(false);
   const e = S.girdi(logs, h, bugun);
   const yapildi = S.yapildiMi(h, e);
   const izinli = S.izinliMi(e);
   const sr = S.seri(h, logs, bugun);
   const deger = (e && e.v) || 0;
   const adim = h.hedef ? S.miktarAdimi(h.hedef) : 1;
+
+  // Yazma + titreşim + "Geri al" bildirimi
+  const yaz = (yeni, mesaj) => {
+    const onceki = e || null;
+    girdiYaz(h.id, bugun, yeni);
+    Vibration.vibrate(12);
+    toast(mesaj, () => girdiYaz(h.id, bugun, onceki));
+  };
+  const tiklaDegis = () => {
+    const yeni = S.tikla(h, e);
+    yaz(yeni, yeni ? `${h.ad}: yapıldı ✓` : `${h.ad}: geri alındı`);
+  };
 
   let alt;
   if (h.tur === 'haftada') {
@@ -42,8 +56,7 @@ function Satir({ h, logs, bugun }) {
 
   const daire = (
     <Pressable
-      onPress={() => girdiYaz(h.id, bugun, S.tikla(h, e))}
-      onLongPress={() => girdiYaz(h.id, bugun, izinli ? null : { d: 'i' })}
+      onPress={tiklaDegis}
       hitSlop={8}
       style={{
         width: 40,
@@ -61,11 +74,7 @@ function Satir({ h, logs, bugun }) {
   );
 
   const adimBtn = (isaret, onPress) => (
-    <Pressable
-      onPress={onPress}
-      hitSlop={6}
-      style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.bos, alignItems: 'center', justifyContent: 'center' }}
-    >
+    <Pressable onPress={onPress} hitSlop={6} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: t.bos, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: t.yazi, fontSize: 20, fontWeight: '700' }}>{isaret}</Text>
     </Pressable>
   );
@@ -77,7 +86,7 @@ function Satir({ h, logs, bugun }) {
           const v = deger - adim;
           girdiYaz(h.id, bugun, v <= 0 ? null : { d: 'y', v });
         })}
-        <Pressable onPress={() => setSayiModal(true)} onLongPress={() => girdiYaz(h.id, bugun, S.tikla(h, e))} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
+        <Pressable onPress={() => setSayiModal(true)} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
           <Yazi kalin boy={18} renk={yapildi ? h.renk : undefined}>{`${deger.toLocaleString('tr-TR')} / ${h.hedef.toLocaleString('tr-TR')} ${h.birim || ''}`}</Yazi>
           <Yazi soluk boy={11}>sayıyı yazmak için dokun</Yazi>
         </Pressable>
@@ -87,6 +96,13 @@ function Satir({ h, logs, bugun }) {
         <Bar oran={deger / h.hedef} renk={h.renk} />
       </View>
     </View>
+  );
+
+  const menuSatiri = (ik, ad, onPress, renk) => (
+    <Pressable onPress={() => { setMenu(false); onPress(); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
+      <Text style={{ fontSize: 18, width: 34 }}>{ik}</Text>
+      <Yazi boy={16} renk={renk}>{ad}</Yazi>
+    </Pressable>
   );
 
   return (
@@ -102,8 +118,11 @@ function Satir({ h, logs, bugun }) {
           </View>
         </Pressable>
         {h.hedef ? (yapildi ? <Text style={{ color: h.renk, fontSize: 22, fontWeight: '800', marginLeft: 8 }}>✓</Text> : null) : daire}
+        <Pressable onPress={() => setMenu(true)} hitSlop={10} style={{ paddingLeft: 12, paddingVertical: 6 }}>
+          <Text style={{ color: t.soluk, fontSize: 20, fontWeight: '800' }}>⋯</Text>
+        </Pressable>
       </View>
-      {h.hedef ? sayisalSatir : null}
+      {sayisalSatir}
       <SayiModal
         gorunur={sayiModal}
         baslik={`${h.ikon} ${h.ad}: bugün kaç ${h.birim || 'adet'}?`}
@@ -115,6 +134,18 @@ function Satir({ h, logs, bugun }) {
           girdiYaz(h.id, bugun, v <= 0 ? null : { d: 'y', v });
         }}
       />
+      <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)}>
+        <Pressable onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}>
+          <View style={{ backgroundColor: t.kart, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: 28 }}>
+            <Yazi kalin boy={17} stil={{ marginBottom: 4 }}>{`${h.ikon} ${h.ad}`}</Yazi>
+            {h.hedef && !yapildi ? menuSatiri('🎯', `Hedefi tamamla (${h.hedef} ${h.birim || ''})`, tiklaDegis) : null}
+            {yapildi ? menuSatiri('↩️', 'Yapılmadı olarak geri al', tiklaDegis) : null}
+            {menuSatiri('🏖️', izinli ? 'İzni kaldır' : 'Bugün izinli say (seri bozulmaz)', () => yaz(izinli ? null : { d: 'i' }, izinli ? `${h.ad}: izin kaldırıldı` : `${h.ad}: bugün izinli`))}
+            {menuSatiri('📈', 'Geçmiş ve istatistik', () => openDetay(h.id))}
+            {menuSatiri('✏️', 'Düzenle', () => openEditor(h.id))}
+          </View>
+        </Pressable>
+      </Modal>
     </Kart>
   );
 }
@@ -158,120 +189,116 @@ function KiloKart({ bugun }) {
   );
 }
 
-function HazirlikKart({ bugun }) {
+const SEVIYE = {
+  iyi: { ad: 'İyi', ik: '🟢' },
+  orta: { ad: 'Orta', ik: '🟡' },
+  dusuk: { ad: 'Düşük', ik: '🟠' },
+  cokdusuk: { ad: 'Dinlen', ik: '🔴' },
+};
+
+function HazirlikModal({ hz, onKapat }) {
   const t = useTema();
-  const { data } = useVeri();
-  const hz = hazirlik(data.saat.gunler, bugun, data.profil.yas);
-  if (!hz) return null;
-  const renk = { iyi: t.ana, orta: '#CA8A04', dusuk: '#EA580C', cokdusuk: t.tehlike }[hz.seviye];
   return (
-    <Kart>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ width: 74, height: 74, borderRadius: 37, borderWidth: 6, borderColor: renk, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
-          <Yazi kalin boy={24}>{hz.skor}</Yazi>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Yazi kalin boy={16}>Bugünkü hazırlık</Yazi>
-          <Yazi soluk boy={13} stil={{ marginTop: 2 }}>{hz.oneri}</Yazi>
-        </View>
-      </View>
-      <View style={{ marginTop: 10 }}>
-        {hz.parcalar.map((p) => (
-          <View key={p.ad} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
-            <Yazi soluk boy={12}>{p.ad}</Yazi>
-            <Yazi soluk boy={12}>{p.metin}</Yazi>
+    <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
+      <Pressable onPress={onKapat} style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}>
+        <Pressable style={{ backgroundColor: t.kart, borderRadius: 18, padding: 18 }}>
+          <Yazi kalin boy={18}>{`${SEVIYE[hz.seviye].ik} Bugünkü hazırlık: ${SEVIYE[hz.seviye].ad}`}</Yazi>
+          <Yazi boy={14} stil={{ marginTop: 6 }}>{hz.oneri}</Yazi>
+          <View style={{ marginTop: 12 }}>
+            {hz.parcalar.map((p) => (
+              <View key={p.ad} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
+                <Yazi soluk boy={13}>{p.ad}</Yazi>
+                <Yazi soluk boy={13}>{p.metin}</Yazi>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-    </Kart>
+          <Yazi soluk boy={12} stil={{ marginTop: 12 }}>{`Skor: ${hz.skor}/100. Bu deneysel, genel bir tahmindir: uykun, dinlenik nabzın, gece SpO2'n ve dünkü antrenmanından hesaplanır; tıbbi bir ölçüm değildir.`}</Yazi>
+          <Dugme baslik="Tamam" onPress={onKapat} stil={{ marginTop: 14 }} />
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
-function Ozet({ bugun }) {
+// Tek satırlık kompakt durum çubuğu: hazırlık seviyesi, adım, su, kalori
+function DurumSatiri({ bugun }) {
   const t = useTema();
   const { data } = useVeri();
   const { sekmeAc } = useNav();
+  const [modal, setModal] = useState(false);
+  const hz = hazirlik(data.saat.gunler, bugun, data.profil.yas);
   const s = data.saat.gunler[bugun] || {};
+  const noktalar = siraliNoktalar(data.weights);
+  const trend = trendHesapla(noktalar);
+  const kg = trend.length ? trend[trend.length - 1].kg : null;
+  const a = analiz(data.profil, kg, data.settings.hedefKilo);
+  const bardakMl = data.settings.bardakMl || 250;
+  const hedefSu = a.su ? Math.max(1, Math.round((a.su.litre * 1000) / bardakMl)) : null;
   const su = data.yemek.su[bugun] || 0;
-  const kcal = Math.round((data.yemek.ogunler[bugun] || []).reduce((a, k) => a + (k.kcal || 0), 0));
-  const kutular = [];
-  if (s.adim != null) kutular.push({ ik: '👣', d: s.adim.toLocaleString('tr-TR'), a: 'adım', sekme: 'vucut' });
-  kutular.push({ ik: '💧', d: String(su), a: 'bardak su', sekme: 'beslenme' });
-  kutular.push({ ik: '🍽️', d: String(kcal), a: 'kcal yenen', sekme: 'beslenme' });
+  const kcal = Math.round((data.yemek.ogunler[bugun] || []).reduce((x, k) => x + (k.kcal || 0), 0));
+  const hedefKcal = a.makro ? a.makro.kcal : data.settings.kcalHedef;
+
+  const pill = (anahtar, ik, metin, onPress) => (
+    <Pressable key={anahtar} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.kart, borderRadius: 16, paddingHorizontal: 9, paddingVertical: 6, marginRight: 5, marginBottom: 6 }}>
+      <Text style={{ fontSize: 12, marginRight: 4 }}>{ik}</Text>
+      <Yazi boy={12.5} kalin>{metin}</Yazi>
+    </Pressable>
+  );
   return (
-    <View style={{ flexDirection: 'row', marginBottom: 12 }}>
-      {kutular.map((k, i) => (
-        <Pressable key={k.a} onPress={() => sekmeAc(k.sekme)} style={{ flex: 1, backgroundColor: t.kart, borderRadius: 14, padding: 12, alignItems: 'center', marginRight: i === kutular.length - 1 ? 0 : 8 }}>
-          <Text style={{ fontSize: 18 }}>{k.ik}</Text>
-          <Yazi kalin boy={17}>{k.d}</Yazi>
-          <Yazi soluk boy={11}>{k.a}</Yazi>
-        </Pressable>
-      ))}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
+      {hz ? pill('hz', SEVIYE[hz.seviye].ik, SEVIYE[hz.seviye].ad, () => setModal(true)) : null}
+      {s.adim != null ? pill('adim', '👣', s.adim.toLocaleString('tr-TR'), () => sekmeAc('vucut')) : null}
+      {pill('su', '💧', hedefSu ? `${su}/${hedefSu}` : String(su), () => sekmeAc('beslenme'))}
+      {pill('kcal', '🍽️', hedefKcal ? `${kcal}/${hedefKcal}` : `${kcal} kcal`, () => sekmeAc('beslenme'))}
+      {modal && hz ? <HazirlikModal hz={hz} onKapat={() => setModal(false)} /> : null}
     </View>
   );
 }
 
-function AntrenmanKarti({ bugun }) {
-  const t = useTema();
-  const { data } = useVeri();
-  const { openSeans, sekmeAc } = useNav();
-  const plan = data.antrenman.plan[haftaGunu(bugun)];
-  if (!plan) return null;
-  const tamam = data.antrenman.seanslar.some((s) => s.gun === bugun && s.tur === 'agirlik');
-  const ozel = data.antrenman.ozelHareketler;
-  return (
-    <Kart>
-      <Pressable onPress={() => sekmeAc('antrenman')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ fontSize: 22, marginRight: 10 }}>🏋️</Text>
-          <View style={{ flex: 1 }}>
-            <Yazi soluk boy={12}>Bugünkü antrenman</Yazi>
-            <Yazi kalin boy={17}>{`${plan.ad} · ${plan.hareketler.length} hareket`}</Yazi>
-          </View>
-          {tamam ? <Text style={{ color: t.ana, fontWeight: '800' }}>✓ Yapıldı</Text> : null}
-        </View>
-        <Yazi soluk boy={13} stil={{ marginTop: 6 }} numberOfLines={2}>{plan.hareketler.map((x) => `${hareketAdi(x.hid, ozel)} ${x.set}×${x.tekrar}`).join(' · ')}</Yazi>
-      </Pressable>
-      {!tamam ? <Dugme baslik="Antrenmanı başlat" onPress={() => openSeans(plan)} stil={{ marginTop: 10 }} /> : null}
-    </Kart>
-  );
-}
+const OGUN_SIRASI = (saat) => (saat < 11 ? ['kahvalti', 'ogle', 'aksam', 'ara'] : saat < 16 ? ['ogle', 'aksam', 'ara', 'kahvalti'] : saat < 21 ? ['aksam', 'ara', 'ogle', 'kahvalti'] : ['ara', 'aksam', 'ogle', 'kahvalti']);
 
-function OgunPlanKarti({ bugun }) {
+// Günün tek "sıradaki" önerisi: sıradaki öğün ve bugünkü antrenman
+function SiradakiKart({ bugun }) {
   const t = useTema();
   const { data, planYenildiDegis } = useVeri();
-  const { sekmeAc } = useNav();
-  const liste = data.yemek.plan[bugun] || [];
-  if (!liste.length) return null;
-  const kcal = liste.reduce((a, k) => a + (k.kcal || 0), 0);
-  const yenen = liste.filter((k) => k.yenildi).length;
+  const { openSeans, sekmeAc, toast } = useNav();
+  const planli = data.yemek.plan[bugun] || [];
+  const ogun = OGUN_SIRASI(new Date().getHours()).find((o) => planli.some((k) => k.ogun === o && !k.yenildi));
+  const kalemler = ogun ? planli.filter((k) => k.ogun === ogun && !k.yenildi) : [];
+  const antPlan = data.antrenman.plan[haftaGunu(bugun)];
+  const antTamam = data.antrenman.seanslar.some((x) => x.gun === bugun && x.tur === 'agirlik');
+  if (!kalemler.length && !(antPlan && !antTamam)) return null;
+  const ozel = data.antrenman.ozelHareketler;
+
+  const yedim = () => {
+    for (const k of kalemler) planYenildiDegis(bugun, k.id);
+    Vibration.vibrate(12);
+    toast(`${OGUN_ADLARI[ogun]} yendi olarak işlendi`, () => { for (const k of kalemler) planYenildiDegis(bugun, k.id); });
+  };
+
   return (
     <Kart>
-      <Pressable onPress={() => sekmeAc('beslenme')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-        <Text style={{ fontSize: 22, marginRight: 10 }}>🍽️</Text>
-        <View style={{ flex: 1 }}>
-          <Yazi soluk boy={12}>Bugünkü öğün planı</Yazi>
-          <Yazi kalin boy={17}>{`${Math.round(kcal)} kcal · ${yenen}/${liste.length} yendi`}</Yazi>
+      <Yazi kalin boy={13} soluk stil={{ marginBottom: 8 }}>SIRADAKİ</Yazi>
+      {kalemler.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: antPlan && !antTamam ? 14 : 0 }}>
+          <Text style={{ fontSize: 22, marginRight: 10 }}>🍽️</Text>
+          <Pressable onPress={() => sekmeAc('beslenme')} style={{ flex: 1 }}>
+            <Yazi kalin boy={15}>{`${OGUN_ADLARI[ogun]} · ${Math.round(kalemler.reduce((x, k) => x + k.kcal, 0))} kcal`}</Yazi>
+            <Yazi soluk boy={13} numberOfLines={2}>{kalemler.map((k) => k.ad).join(', ')}</Yazi>
+          </Pressable>
+          <Dugme baslik="Yedim" onPress={yedim} stil={{ paddingVertical: 9, paddingHorizontal: 14, marginLeft: 8 }} />
         </View>
-      </Pressable>
-      {['kahvalti', 'ogle', 'aksam', 'ara'].map((o) => {
-        const l = liste.filter((k) => k.ogun === o);
-        if (!l.length) return null;
-        return (
-          <View key={o} style={{ marginTop: 8 }}>
-            <Yazi soluk boy={12} kalin>{OGUN_ADLARI[o]}</Yazi>
-            {l.map((k) => (
-              <Pressable key={k.id} onPress={() => planYenildiDegis(bugun, k.id)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
-                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: k.yenildi ? t.ana : t.cizgi, backgroundColor: k.yenildi ? t.ana : 'transparent', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{k.yenildi ? '✓' : ''}</Text>
-                </View>
-                <Yazi boy={14} soluk={k.yenildi} stil={{ flex: 1 }} numberOfLines={1}>{k.ad}</Yazi>
-                <Yazi soluk boy={12}>{`${k.kcal} kcal`}</Yazi>
-              </Pressable>
-            ))}
-          </View>
-        );
-      })}
+      ) : null}
+      {antPlan && !antTamam ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ fontSize: 22, marginRight: 10 }}>🏋️</Text>
+          <Pressable onPress={() => sekmeAc('antrenman')} style={{ flex: 1 }}>
+            <Yazi kalin boy={15}>{`${antPlan.ad} · ${antPlan.hareketler.length} hareket`}</Yazi>
+            <Yazi soluk boy={13} numberOfLines={1}>{antPlan.hareketler.map((x) => hareketAdi(x.hid, ozel)).join(', ')}</Yazi>
+          </Pressable>
+          <Dugme baslik="Başlat" onPress={() => openSeans(antPlan)} stil={{ paddingVertical: 9, paddingHorizontal: 14, marginLeft: 8 }} />
+        </View>
+      ) : null}
     </Kart>
   );
 }
@@ -292,12 +319,9 @@ export default function Bugun() {
       keyboardShouldPersistTaps="handled"
     >
       <Yazi soluk boy={14}>{uzunTarih(bugun)}</Yazi>
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Bugün</Yazi>
+      <BaslikSatiri baslik="Bugün" stil={{ marginBottom: 10 }} />
 
-      <HazirlikKart bugun={bugun} />
-      <Ozet bugun={bugun} />
-      <AntrenmanKarti bugun={bugun} />
-      <OgunPlanKarti bugun={bugun} />
+      <DurumSatiri bugun={bugun} />
 
       {data.habits.length === 0 ? (
         <Kart>
@@ -329,10 +353,10 @@ export default function Bugun() {
           {liste.map((h) => (
             <Satir key={h.id} h={h} logs={data.logs} bugun={bugun} />
           ))}
-          <Yazi soluk boy={12} stil={{ marginBottom: 16, textAlign: 'center' }}>İpucu: izinli gün için onay dairesine uzun bas (seri bozulmaz).</Yazi>
         </>
       )}
 
+      <SiradakiKart bugun={bugun} />
       <KiloKart key={bugun + String(data.weights[bugun])} bugun={bugun} />
     </ScrollView>
   );

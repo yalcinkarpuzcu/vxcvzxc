@@ -3,9 +3,9 @@ import { ScrollView, View, Text, Pressable, Modal, TextInput, Alert, KeyboardAvo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bar, Bolum, useGiris } from '../ui';
-import { gunAnahtar, haftaBasi, haftaGunu, GUN_UZUN, kisaTarih } from '../dates';
-import { SABLONLAR, hareketAdi, rekor, hacim, haftalikDakika, haftalikHacim, tumHareketler } from '../antrenmanlib';
+import { Kart, Yazi, Dugme, Chip, Bar, Bolum, BaslikSatiri, useGiris } from '../ui';
+import { gunAnahtar, gunEkle, haftaBasi, haftaGunu, GUN_UZUN, kisaTarih } from '../dates';
+import { SABLONLAR, hareketAdi, rekor, hacim, haftalikDakika, haftalikHacim, tumHareketler, gunAntrenmanDk } from '../antrenmanlib';
 import { programOlustur } from '../programlib';
 import HareketSecici from '../HareketSecici';
 import { useNav } from '../nav';
@@ -213,6 +213,12 @@ export default function Antrenman() {
   const hacimHafta = haftalikHacim(seanslar, hb);
   const saatBugun = (data.saat.gunler[bugun] || {}).antrenman || [];
   const bugunTamam = seanslar.filter((s) => s.gun === bugun);
+  // Bu hafta planlı olup yapılmayan antrenmanlar
+  const kacirilan = [];
+  for (let i = 0; i < gunIdx; i++) {
+    const g = gunEkle(hb, i);
+    if (plan[i] && gunAntrenmanDk(seanslar, data.saat.gunler, g) === 0) kacirilan.push({ gun: g, idx: i, plan: plan[i] });
+  }
 
   const sablonUygula = (s) =>
     Alert.alert(`"${s.ad}" programı uygulansın mı?`, 'Mevcut haftalık planın bununla değişir. Geçmiş kayıtların silinmez.', [
@@ -231,7 +237,7 @@ export default function Antrenman() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }}>
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Antrenman</Yazi>
+      <BaslikSatiri baslik="Antrenman" stil={{ marginBottom: 14 }} />
 
       <Kart>
         <Yazi soluk boy={13}>{`Bugün · ${GUN_UZUN[gunIdx]}`}</Yazi>
@@ -262,6 +268,18 @@ export default function Antrenman() {
           </View>
         ) : null}
       </Kart>
+
+      {kacirilan.length && !bugunTamam.length ? (
+        <Kart stil={{ backgroundColor: '#CA8A0422' }}>
+          <Yazi kalin boy={15}>Kaçırdığın antrenman</Yazi>
+          {kacirilan.map((k) => (
+            <View key={k.gun} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+              <Yazi boy={14} stil={{ flex: 1 }}>{`${GUN_UZUN[k.idx]} · ${k.plan.ad}`}</Yazi>
+              <Dugme baslik="Bugün yap" onPress={() => openSeans(k.plan)} stil={{ paddingVertical: 8, paddingHorizontal: 14 }} />
+            </View>
+          ))}
+        </Kart>
+      ) : null}
 
       <Kart>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>

@@ -3,8 +3,9 @@ import { ScrollView, View, Text, Pressable, TextInput, Keyboard, Alert } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bolum, Segment } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bolum, Segment, BaslikSatiri } from '../ui';
 import Saat from './Saat';
+import Ozet from './Ozet';
 import Analiz from './Analiz';
 import KiloGrafik from '../KiloGrafik';
 import { gunAnahtar, gunEkle, uzunTarih, kisaTarih } from '../dates';
@@ -162,12 +163,12 @@ function Kilo() {
 export default function Vucut() {
   const t = useTema();
   const insets = useSafeAreaInsets();
-  const [bolum, setBolum] = useState('kilo');
+  const [bolum, setBolum] = useState('ozet');
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Vücut</Yazi>
-      <Segment secenekler={[{ id: 'kilo', ad: 'Kilo' }, { id: 'saat', ad: 'Saat' }, { id: 'analiz', ad: 'Analiz' }]} secili={bolum} onSec={setBolum} />
-      {bolum === 'kilo' ? <Kilo /> : bolum === 'saat' ? <Saat /> : <Analiz />}
+      <BaslikSatiri baslik="Sağlık" stil={{ marginBottom: 14 }} />
+      <Segment secenekler={[{ id: 'ozet', ad: 'Özet' }, { id: 'kilo', ad: 'Kilo' }, { id: 'saat', ad: 'Saat' }, { id: 'analiz', ad: 'Analiz' }]} secili={bolum} onSec={setBolum} />
+      {bolum === 'ozet' ? <Ozet /> : bolum === 'kilo' ? <Kilo /> : bolum === 'saat' ? <Saat /> : <Analiz />}
     </ScrollView>
   );
 }

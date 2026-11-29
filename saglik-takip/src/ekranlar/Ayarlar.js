@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Share, Alert, TextInput } from 'react-native';
+import { ScrollView, View, Share, Alert, TextInput, Pressable, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Bolum } from '../ui';
+import { Kart, Yazi, Dugme, Bolum, Chip, SayiModal } from '../ui';
 import { testBildirimi, hatirlaticilariPlanla } from '../notif';
 
-export default function Ayarlar() {
+export default function Ayarlar({ onGeri }) {
   const t = useTema();
   const insets = useSafeAreaInsets();
   const { data, hepsiniDegistir, sifirla, ayarYaz } = useVeri();
   const [anahtar, setAnahtar] = useState(data.settings.apiAnahtar || '');
   const [yapistir, setYapistir] = useState('');
   const [mesaj, setMesaj] = useState('');
+  const [bardakModal, setBardakModal] = useState(false);
 
   const yedekAl = async () => {
     try {
@@ -58,13 +59,39 @@ export default function Ayarlar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Ayarlar</Yazi>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+        {onGeri ? (
+          <Pressable onPress={onGeri} hitSlop={12} style={{ paddingRight: 14 }}>
+            <Text style={{ color: t.yazi, fontSize: 30 }}>‹</Text>
+          </Pressable>
+        ) : null}
+        <Yazi kalin boy={28}>Ayarlar</Yazi>
+      </View>
 
       {mesaj ? (
         <Kart stil={{ backgroundColor: t.ana + '22' }}>
           <Yazi boy={14}>{mesaj}</Yazi>
         </Kart>
       ) : null}
+
+      <Kart>
+        <Bolum>Genel</Bolum>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Yazi boy={15}>Su bardağı boyutu</Yazi>
+            <Yazi soluk boy={12}>{`${data.settings.bardakMl || 250} ml · su sayacı buna göre hesaplanır`}</Yazi>
+          </View>
+          <Dugme baslik="Değiştir" dolu={false} onPress={() => setBardakModal(true)} stil={{ paddingVertical: 8 }} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Yazi boy={15}>Pazar akşamı haftalık özet bildirimi</Yazi>
+            <Yazi soluk boy={12}>Saat 20:00</Yazi>
+          </View>
+          <Chip secili={data.settings.haftalikBildirim !== false} onPress={() => ayarYaz({ haftalikBildirim: data.settings.haftalikBildirim === false })} stil={{ marginRight: 0, marginBottom: 0 }}>{data.settings.haftalikBildirim !== false ? 'Açık' : 'Kapalı'}</Chip>
+        </View>
+        <Dugme baslik="Kurulum sihirbazını yeniden aç" dolu={false} onPress={() => ayarYaz({ kurulumTamam: false })} />
+      </Kart>
 
       <Kart>
         <Bolum>Bildirimler</Bolum>
@@ -107,6 +134,7 @@ export default function Ayarlar() {
         <Yazi soluk boy={12} stil={{ marginTop: 8 }}>{data.settings.apiAnahtar ? 'Durum: anahtar kayıtlı ✓' : 'Durum: anahtar yok. console.anthropic.com adresinden alabilirsin.'}</Yazi>
       </Kart>
 
+      <SayiModal gorunur={bardakModal} baslik="Bardak boyutu" deger={data.settings.bardakMl || 250} birim="ml" onKapat={() => setBardakModal(false)} onKaydet={(v) => { ayarYaz({ bardakMl: Math.max(100, Math.min(1000, v)) }); setBardakModal(false); }} />
       <Dugme baslik="Tüm veriyi sil" dolu={false} renk={t.tehlike} onPress={hepsiniSil} />
       <Yazi soluk boy={12} stil={{ textAlign: 'center', marginTop: 16 }}>Sağlık Takip · sürüm 1.1.0</Yazi>
     </ScrollView>

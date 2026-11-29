@@ -34,13 +34,23 @@ export async function izinIste() {
 }
 
 // Tüm hatırlatıcıları baştan kurar. Dönüş: kurulan bildirim sayısı (izin yoksa -1).
-export async function hatirlaticilariPlanla(habits) {
+export async function hatirlaticilariPlanla(habits, haftalikOzet) {
   try {
     const istenen = habits.filter((h) => h.hatirlatici);
     await Notifications.cancelAllScheduledNotificationsAsync();
-    if (!istenen.length) return 0;
-    if (!(await kanalVeIzin())) return -1;
+    if (!istenen.length && !haftalikOzet) return 0;
+    // Hatırlatıcı istenmediyse yalnızca izin zaten verilmişse haftalık özet kurulur (açılışta izin penceresi çıkmaz)
+    const izin = istenen.length ? await kanalVeIzin() : (await Notifications.getPermissionsAsync()).granted && (await kanalVeIzin());
+    if (!izin) return istenen.length ? -1 : 0;
     let adet = 0;
+    if (haftalikOzet) {
+      // Pazar akşamı 20:00
+      await Notifications.scheduleNotificationAsync({
+        content: { title: '📊 Haftalık özetin hazır', body: 'Bu haftayı ve geçen haftayla farkını Sağlık sekmesinde gör.' },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 20, minute: 0, channelId: KANAL },
+      });
+      adet++;
+    }
     for (const h of istenen) {
       const [saat, dakika] = h.hatirlatici.split(':').map(Number);
       const content = { title: `${h.ikon} ${h.ad}`, body: 'Bugün için işaretlemeyi unutma.' };
@@ -75,4 +85,24 @@ export async function testBildirimi() {
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: KANAL },
   });
   return true;
+}
+
+// Antrenman dinlenme sayacı bitince telefon cepte olsa da haber ver
+export async function dinlenmeBildirimi(saniye) {
+  try {
+    if (!(await kanalVeIzin())) return null;
+    return await Notifications.scheduleNotificationAsync({
+      content: { title: '⏱️ Dinlenme bitti', body: 'Sıradaki sete geç.' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round(saniye)), channelId: KANAL },
+    });
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function bildirimIptal(id) {
+  if (!id) return;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(id);
+  } catch (e) {}
 }

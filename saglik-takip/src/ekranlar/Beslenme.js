@@ -3,8 +3,9 @@ import { ScrollView, View, Text, Pressable, Modal, TextInput, Alert, Image, Acti
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bar, Bolum, SayiModal, Segment, useGiris } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bar, Bolum, SayiModal, Segment, BaslikSatiri, useGiris } from '../ui';
 import OgunPlani from './OgunPlani';
+import YemekSecici from '../YemekSecici';
 import { gunAnahtar, gunEkle, uzunTarih } from '../dates';
 import { analiz } from '../profil';
 import { siraliNoktalar, trendHesapla } from '../kilo';
@@ -272,13 +273,15 @@ export default function Beslenme() {
   const [mod, setMod] = useState(null); // elle | kayitli | foto
   const [kcalModal, setKcalModal] = useState(false);
   const [bolum, setBolum] = useState('gunluk');
+  const [bardakModal, setBardakModal] = useState(false);
 
   const noktalar = siraliNoktalar(data.weights);
   const trend = trendHesapla(noktalar);
   const kg = trend.length ? trend[trend.length - 1].kg : null;
   const a = analiz(data.profil, kg, data.settings.hedefKilo);
   const hedefKcal = a.makro ? a.makro.kcal : data.settings.kcalHedef;
-  const hedefSu = a.su ? a.su.bardak : 8;
+  const bardakMl = data.settings.bardakMl || 250;
+  const hedefSu = Math.max(1, Math.round(((a.su ? a.su.litre : 2) * 1000) / bardakMl));
 
   const kalemler = data.yemek.ogunler[gun] || [];
   const top = kalemler.reduce((o, k) => ({ kcal: o.kcal + (k.kcal || 0), p: o.p + (k.protein || 0), k: o.k + (k.karb || 0), y: o.y + (k.yag || 0) }), { kcal: 0, p: 0, k: 0, y: 0 });
@@ -303,7 +306,7 @@ export default function Beslenme() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }}>
-      <Yazi kalin boy={28} stil={{ marginBottom: 12 }}>Beslenme</Yazi>
+      <BaslikSatiri baslik="Beslenme" stil={{ marginBottom: 12 }} />
       <Segment secenekler={[{ id: 'gunluk', ad: 'Günlük kayıt' }, { id: 'plan', ad: 'Öğün planı' }]} secili={bolum} onSec={setBolum} />
       {bolum === 'plan' ? <OgunPlani /> : null}
       {bolum === 'plan' ? null : (
@@ -338,7 +341,9 @@ export default function Beslenme() {
           <Text style={{ fontSize: 24, marginRight: 10 }}>💧</Text>
           <View style={{ flex: 1 }}>
             <Yazi kalin boy={16}>{`${su} / ${hedefSu} bardak`}</Yazi>
-            <Yazi soluk boy={12}>{`${Math.round(su * 0.2 * 10) / 10} L`}</Yazi>
+            <Pressable onPress={() => setBardakModal(true)} hitSlop={6}>
+              <Yazi soluk boy={12}>{`${String(Math.round(su * bardakMl / 100) / 10).replace('.', ',')} L · bardak ${bardakMl} ml (değiştir)`}</Yazi>
+            </Pressable>
           </View>
           <Pressable onPress={() => suYaz(gun, su - 1)} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.bos, alignItems: 'center', justifyContent: 'center', marginRight: 8 }}>
             <Text style={{ color: t.yazi, fontSize: 22, fontWeight: '700' }}>−</Text>
@@ -399,12 +404,14 @@ export default function Beslenme() {
           <View style={{ backgroundColor: t.kart, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 18, paddingBottom: insets.bottom + 18 }}>
             <Yazi kalin boy={17} stil={{ marginBottom: 12 }}>{`${(OGUNLER.find((x) => x.id === menu) || {}).ad || ''} için ekle`}</Yazi>
             <Dugme baslik="📷  Fotoğrafla kalori hesapla" onPress={() => setMod('foto')} />
+            <Dugme baslik="🍲  Hazır yemek listesi" dolu={false} onPress={() => setMod('hazir')} stil={{ marginTop: 8 }} />
             <Dugme baslik="✍️  Elle ekle" dolu={false} onPress={() => setMod('elle')} stil={{ marginTop: 8 }} />
             <Dugme baslik={`⭐  Kayıtlı yemeklerden (${data.yemek.kayitli.length})`} dolu={false} onPress={() => setMod('kayitli')} stil={{ marginTop: 8 }} />
           </View>
         </Pressable>
       </Modal>
 
+      {mod === 'hazir' ? <YemekSecici ogun={menu} kayitli={data.yemek.kayitli} onKapat={() => setMod(null)} onEkle={(k) => ekle(k)} /> : null}
       {mod === 'elle' ? (
         <ElleModal
           onKapat={() => setMod(null)}
@@ -429,6 +436,7 @@ export default function Beslenme() {
           }}
         />
       ) : null}
+      <SayiModal gorunur={bardakModal} baslik="Bardak boyutu" deger={bardakMl} birim="ml" onKapat={() => setBardakModal(false)} onKaydet={(v) => { ayarYaz({ bardakMl: Math.max(100, Math.min(1000, v)) }); setBardakModal(false); }} />
       <SayiModal gorunur={kcalModal} baslik="Günlük kalori hedefi" deger={data.settings.kcalHedef || ''} birim="kcal" onKapat={() => setKcalModal(false)} onKaydet={(v) => { ayarYaz({ kcalHedef: v > 0 ? v : null }); setKcalModal(false); }} />
     </ScrollView>
   );

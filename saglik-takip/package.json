@@ -17,7 +17,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android"
+    "android": "expo start --android",
+    "test": "for t in tests/*.test.mjs; do npx --yes esbuild \"$t\" --bundle --platform=node --format=esm --outfile=\"/tmp/$(basename $t).out.mjs\" --log-level=error && node \"/tmp/$(basename $t).out.mjs\" | grep -E \"FAIL|HATA|GEÇTİ\"; done"
   },
   "private": true
 }

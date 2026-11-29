@@ -1,4 +1,5 @@
 import { gunEkle, gunAnahtar } from './dates';
+import { gunAntrenmanDk } from './antrenmanlib';
 
 // Saat verisinden / antrenman kayıtlarından günlük ölçüm: adım, uyku (saat), antrenman (dk)
 export function gunOlcum(d, kaynak, gun) {
@@ -6,19 +7,8 @@ export function gunOlcum(d, kaynak, gun) {
   if (kaynak === 'adim') return s.adim != null ? s.adim : null;
   if (kaynak === 'uyku') return s.uykuDk != null ? Math.round((s.uykuDk / 60) * 10) / 10 : null;
   if (kaynak === 'antrenman') {
-    let dk = 0;
-    let var_ = false;
-    for (const a of s.antrenman || []) {
-      dk += a.dk || 0;
-      var_ = true;
-    }
-    for (const x of d.antrenman.seanslar) {
-      if (x.gun === gun) {
-        dk += x.sureDk || 0;
-        var_ = true;
-      }
-    }
-    return var_ ? dk : null;
+    const var_ = (s.antrenman || []).length > 0 || d.antrenman.seanslar.some((x) => x.gun === gun);
+    return var_ ? gunAntrenmanDk(d.antrenman.seanslar, d.saat.gunler, gun) : null;
   }
   return null;
 }

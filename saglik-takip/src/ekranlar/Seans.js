@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Alert, Vibration, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Alert, Vibration, KeyboardAvoidingView, Modal } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
@@ -7,12 +8,17 @@ import { Kart, Yazi, Dugme, Chip, useGiris } from '../ui';
 import { gunAnahtar } from '../dates';
 import { hareketAdi, onceki, rekor, ilerlemeOnerisi } from '../antrenmanlib';
 import HareketSecici from '../HareketSecici';
+import { HAREKET_BILGI } from '../hareketBilgi';
+import { dinlenmeBildirimi, bildirimIptal } from '../notif';
+
+// Uygulama kapansa da yarım kalan antrenman buradan geri yüklenir
+export const TASLAK_KEY = 'seans_taslak';
 
 const DINLENME = [60, 90, 120, 180];
 const mmss = (sn) => `${String(Math.floor(sn / 60)).padStart(2, '0')}:${String(sn % 60).padStart(2, '0')}`;
 
 // Antrenman kaydı: plandaki hareketler hazır gelir, geçen seferin değerleri ipucu olarak görünür.
-export default function Seans({ plan, onKapat }) {
+export default function Seans({ plan, taslak, onKapat }) {
   const t = useTema();
   const girdi = useGiris();
   const insets = useSafeAreaInsets();
@@ -21,13 +27,15 @@ export default function Seans({ plan, onKapat }) {
   const ozel = data.antrenman.ozelHareketler;
   const bugun = gunAnahtar();
 
-  const baslangic = useRef(Date.now()).current;
+  const baslangic = useRef(taslak ? taslak.baslangic : Date.now()).current;
+  const bildirimId = useRef(null);
+  const [bilgi, setBilgi] = useState(null);
   const [gecen, setGecen] = useState(0);
   const [dinlenmeSure, setDinlenmeSure] = useState(90);
   const [kalan, setKalan] = useState(0);
   const [secici, setSecici] = useState(false);
   const [kalemler, setKalemler] = useState(() =>
-    ((plan && plan.hareketler) || []).map((p) => {
+    taslak ? taslak.kalemler : ((plan && plan.hareketler) || []).map((p) => {
       const onc = onceki(seanslar, p.hid, bugun);
       const oner = ilerlemeOnerisi(onc, p.tekrar);
       const kg = oner ? oner.kg : onc && onc.setler.length ? Math.max(...onc.setler.map((s) => s.kg || 0)) : 0;
@@ -39,6 +47,20 @@ export default function Seans({ plan, onKapat }) {
     })
   );
   const [ad] = useState((plan && plan.ad) || 'Antrenman');
+
+  // Her değişiklikte taslağı kaydet
+  useEffect(() => {
+    AsyncStorage.setItem(TASLAK_KEY, JSON.stringify({ plan: { ad, hareketler: (plan && plan.hareketler) || [] }, kalemler, baslangic, guncelleme: Date.now() })).catch(() => {});
+  }, [kalemler]);
+
+  // Dinlenme: sayaç + telefon cepteyken de haber veren bildirim
+  const dinlenmeKur = (sn) => {
+    bildirimIptal(bildirimId.current);
+    bildirimId.current = null;
+    setKalan(Math.max(0, sn));
+    if (sn > 0) dinlenmeBildirimi(sn).then((id) => { bildirimId.current = id; });
+  };
+  useEffect(() => () => bildirimIptal(bildirimId.current), []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -59,7 +81,7 @@ export default function Seans({ plan, onKapat }) {
     const s = kalemler[ki].setler[si];
     const yeni = !s.tamam;
     setGuncelle(ki, si, 'tamam', yeni);
-    if (yeni) setKalan(dinlenmeSure);
+    if (yeni) dinlenmeKur(dinlenmeSure);
   };
 
   const setEkle = (ki) =>
@@ -85,13 +107,14 @@ export default function Seans({ plan, onKapat }) {
       return;
     }
     seansEkle({ tur: 'agirlik', gun: bugun, ad, sureDk: Math.max(1, Math.round((Date.now() - baslangic) / 60000)), kalemler: kaydedilecek });
+    AsyncStorage.removeItem(TASLAK_KEY).catch(() => {});
     onKapat();
   };
 
   const vazgec = () =>
     Alert.alert('Antrenmandan çık', 'Kaydedilmemiş setler silinir.', [
       { text: 'Devam et', style: 'cancel' },
-      { text: 'Çık', style: 'destructive', onPress: onKapat },
+      { text: 'Çık', style: 'destructive', onPress: () => { AsyncStorage.removeItem(TASLAK_KEY).catch(() => {}); onKapat(); } },
     ]);
 
   return (
@@ -116,7 +139,14 @@ export default function Seans({ plan, onKapat }) {
           const oner = ilerlemeOnerisi(onc, k.hedefTekrar);
           return (
             <Kart key={ki + k.hid}>
-              <Yazi kalin boy={16}>{hareketAdi(k.hid, ozel)}</Yazi>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Yazi kalin boy={16} stil={{ flex: 1 }}>{hareketAdi(k.hid, ozel)}</Yazi>
+                {HAREKET_BILGI[k.hid] ? (
+                  <Pressable onPress={() => setBilgi(k.hid)} hitSlop={10} style={{ paddingHorizontal: 10, paddingVertical: 2 }}>
+                    <Text style={{ color: t.ana, fontSize: 13, fontWeight: '800' }}>ⓘ Nasıl yapılır?</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               {onc ? <Yazi soluk boy={12} stil={{ marginTop: 2 }}>{`Geçen: ${onc.setler.map((s) => `${s.kg}×${s.tekrar}`).join(', ')}`}</Yazi> : <Yazi soluk boy={12} stil={{ marginTop: 2 }}>İlk kez: geçen sefer değeri yok</Yazi>}
               {rek ? <Yazi soluk boy={12}>{`Rekor: ${rek.kg} kg × ${rek.tekrar}`}</Yazi> : null}
               {oner ? <Yazi boy={12} renk={t.ana} kalin stil={{ marginTop: 2 }}>{oner.metin}</Yazi> : null}
@@ -152,9 +182,9 @@ export default function Seans({ plan, onKapat }) {
               <Yazi soluk boy={12}>Dinlenme</Yazi>
               <Yazi kalin boy={26}>{mmss(kalan)}</Yazi>
             </View>
-            <Chip onPress={() => setKalan((k) => Math.max(1, k - 15))}>−15 sn</Chip>
-            <Chip onPress={() => setKalan((k) => k + 15)}>+15 sn</Chip>
-            <Chip onPress={() => setKalan(0)}>Geç</Chip>
+            <Chip onPress={() => dinlenmeKur(Math.max(1, kalan - 15))}>−15 sn</Chip>
+            <Chip onPress={() => dinlenmeKur(kalan + 15)}>+15 sn</Chip>
+            <Chip onPress={() => dinlenmeKur(0)}>Geç</Chip>
           </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -165,6 +195,30 @@ export default function Seans({ plan, onKapat }) {
           </View>
         )}
       </View>
+
+      <Modal visible={!!bilgi} transparent animationType="fade" onRequestClose={() => setBilgi(null)}>
+        <Pressable onPress={() => setBilgi(null)} style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}>
+          <Pressable style={{ backgroundColor: t.kart, borderRadius: 18, padding: 18, maxHeight: '85%' }}>
+            {bilgi && HAREKET_BILGI[bilgi] ? (
+              <ScrollView>
+                <Yazi kalin boy={19}>{hareketAdi(bilgi, ozel)}</Yazi>
+                <Yazi soluk boy={13} stil={{ marginTop: 2, marginBottom: 10 }}>{`Çalıştırdığı kaslar: ${HAREKET_BILGI[bilgi].kas}`}</Yazi>
+                {HAREKET_BILGI[bilgi].adimlar.map((a, i) => (
+                  <View key={i} style={{ flexDirection: 'row', marginBottom: 6 }}>
+                    <Yazi kalin boy={14} renk={t.ana} stil={{ width: 22 }}>{`${i + 1}.`}</Yazi>
+                    <Yazi boy={14} stil={{ flex: 1 }}>{a}</Yazi>
+                  </View>
+                ))}
+                <View style={{ backgroundColor: t.ana + '18', borderRadius: 12, padding: 12, marginTop: 8 }}>
+                  <Yazi boy={13}>{`💡 ${HAREKET_BILGI[bilgi].ipucu}`}</Yazi>
+                </View>
+                <Yazi soluk boy={11} stil={{ marginTop: 10 }}>Ağrı hissedersen hareketi bırak. Yeni başlıyorsan hafif ağırlıkla formu öğren.</Yazi>
+                <Dugme baslik="Tamam" onPress={() => setBilgi(null)} stil={{ marginTop: 12 }} />
+              </ScrollView>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <HareketSecici
         gorunur={secici}

@@ -80,7 +80,8 @@ export function kalemYap(ogun, yemek, carpan = 1) {
     ogun,
     yemekId: yemek.id,
     ad: yemek.ad,
-    porsiyon: carpan === 1 ? yemek.porsiyon : `${yemek.porsiyon} × ${String(carpan).replace('.', ',')}`,
+    porsiyon: carpan === 1 ? yemek.porsiyon || '' : yemek.porsiyon ? `${yemek.porsiyon} × ${String(carpan).replace('.', ',')}` : `${String(carpan).replace('.', ',')} porsiyon`,
+    porsiyonTemel: yemek.porsiyon || '',
     carpan,
     kcal: Math.round(yemek.kcal * carpan),
     protein: yuvarla(yemek.protein * carpan),
@@ -91,20 +92,30 @@ export function kalemYap(ogun, yemek, carpan = 1) {
 
 // kcal: günlük hedef. diyet: 'her' | 'veg'. gunler: ['YYYY-MM-DD', ...]
 // Dönüş: { [gun]: kalem[] } (id'siz; store ekler)
-export function planOlustur({ kcal = 2000, diyet = 'her', gunler }) {
+// Sevilmeyen yemekleri içeren kombinasyonlar elenir (hepsi elenirse filtre gevşetilir)
+const filtrele = (liste, diyet, haric) => {
+  const diyetli = liste.filter(({ c }) => diyet !== 'veg' || vegMi(c));
+  const temiz = diyetli.filter(({ c }) => !c.some((id) => (haric || []).includes(id)));
+  return temiz.length ? temiz : diyetli;
+};
+
+// kcal: günlük hedef. diyet: 'her' | 'veg'. gunler: ['YYYY-MM-DD', ...]
+// haric: sevilmeyen yemek id'leri. tohum: "yeniden oluştur" için farklı sonuç seçtirir.
+// Dönüş: { [gun]: kalem[] } (id'siz; store ekler)
+export function planOlustur({ kcal = 2000, diyet = 'her', gunler, haric = [], tohum = 0 }) {
   const sonuc = {};
   const kullanilan = { kahvalti: [], ogle: [], aksam: [], ara: [] };
   gunler.forEach((gun, gi) => {
     const kalemler = [];
     for (const ogun of ['kahvalti', 'ogle', 'aksam', 'ara']) {
       const butce = kcal * OGUN_PAY[ogun];
-      let adaylar = COMBOS[ogun].map((c, i) => ({ c, i })).filter(({ c }) => diyet !== 'veg' || vegMi(c));
+      let adaylar = filtrele(COMBOS[ogun].map((c, i) => ({ c, i })), diyet, haric);
       // son 3 günde kullanılanlardan kaçın (yeterli aday varsa)
       const taze = adaylar.filter(({ i }) => !kullanilan[ogun].slice(-3).includes(i));
       if (taze.length >= 2) adaylar = taze;
       // bütçeye en yakın üç adaydan sırayla birini seç
       adaylar.sort((a, b) => Math.abs(comboKcal(a.c) - butce) - Math.abs(comboKcal(b.c) - butce));
-      const secim = adaylar[gi % Math.min(3, adaylar.length)];
+      const secim = adaylar[(gi + tohum) % Math.min(3, adaylar.length)];
       kullanilan[ogun].push(secim.i);
       const ham = butce / comboKcal(secim.c);
       const carpan = Math.max(0.6, Math.min(1.6, Math.round(ham * 4) / 4));
@@ -114,10 +125,9 @@ export function planOlustur({ kcal = 2000, diyet = 'her', gunler }) {
     for (let ek = 0; ek < 2; ek++) {
       const bos = kcal - kalemler.reduce((a, k) => a + k.kcal, 0);
       if (bos < kcal * 0.08) break;
-      const aday = COMBOS.ara
-        .map((c) => ({ c, d: Math.abs(comboKcal(c) - bos) }))
-        .filter(({ c }) => diyet !== 'veg' || vegMi(c))
-        .sort((a, b) => a.d - b.d)[(gi + ek) % 2];
+      const aday = filtrele(COMBOS.ara.map((c, i) => ({ c, i })), diyet, haric)
+        .map((x) => ({ ...x, d: Math.abs(comboKcal(x.c) - bos) }))
+        .sort((a, b) => a.d - b.d)[(gi + ek + tohum) % 2];
       const carpan = Math.max(0.6, Math.min(1.6, Math.round((bos / comboKcal(aday.c)) * 4) / 4));
       for (const id of aday.c) kalemler.push(kalemYap('ara', BY[id], carpan));
     }
@@ -126,21 +136,99 @@ export function planOlustur({ kcal = 2000, diyet = 'her', gunler }) {
   return sonuc;
 }
 
+// Tek bir öğünü, aynı kaloriye yakın başka bir kombinasyonla değiştirir ("başka öner").
+export function ogunAlternatifi({ ogun, mevcut, diyet = 'her', haric = [], tohum = 0 }) {
+  const butce = mevcut.reduce((a, k) => a + (k.kcal || 0), 0) || 2000 * OGUN_PAY[ogun];
+  const mevcutIdler = new Set(mevcut.map((k) => k.yemekId).filter(Boolean));
+  let adaylar = filtrele(COMBOS[ogun].map((c, i) => ({ c, i })), diyet, haric);
+  const farkli = adaylar.filter(({ c }) => !(c.length === mevcutIdler.size && c.every((id) => mevcutIdler.has(id))));
+  if (farkli.length) adaylar = farkli;
+  adaylar.sort((a, b) => Math.abs(comboKcal(a.c) - butce) - Math.abs(comboKcal(b.c) - butce));
+  const secim = adaylar[tohum % Math.min(3, adaylar.length)];
+  const carpan = Math.max(0.6, Math.min(1.6, Math.round((butce / comboKcal(secim.c)) * 4) / 4));
+  return secim.c.map((id) => kalemYap(ogun, BY[id], carpan));
+}
+
 export const gunToplam = (kalemler) =>
   kalemler.reduce((o, k) => ({ kcal: o.kcal + (k.kcal || 0), p: o.p + (k.protein || 0), k: o.k + (k.karb || 0), y: o.y + (k.yag || 0) }), { kcal: 0, p: 0, k: 0, y: 0 });
 
-// Alışveriş listesi: aynı yemekler toplanır
+// Bir porsiyon için çiğ malzemeler: [ad, miktar, birim, kategori]
+// kategori: et | sut | sebze | tahil | diger
+const MALZEME = {
+  yumurta: [['Yumurta', 2, 'adet', 'sut']],
+  menemen: [['Yumurta', 2, 'adet', 'sut'], ['Domates', 120, 'g', 'sebze'], ['Biber', 60, 'g', 'sebze']],
+  omlet: [['Yumurta', 2, 'adet', 'sut'], ['Mevsim sebzesi', 60, 'g', 'sebze']],
+  peynir: [['Beyaz peynir', 40, 'g', 'sut']],
+  ekmek: [['Tam buğday ekmeği', 60, 'g', 'tahil']],
+  zeytin: [['Zeytin', 30, 'g', 'diger']],
+  domates: [['Domates', 150, 'g', 'sebze'], ['Salatalık', 100, 'g', 'sebze']],
+  yulaf: [['Yulaf ezmesi', 40, 'g', 'tahil'], ['Süt', 200, 'ml', 'sut']],
+  tost: [['Tost ekmeği', 2, 'dilim', 'tahil'], ['Kaşar peyniri', 40, 'g', 'sut']],
+  muz: [['Muz', 1, 'adet', 'sebze']],
+  elma: [['Elma', 1, 'adet', 'sebze']],
+  badem: [['Badem', 25, 'g', 'diger']],
+  ceviz: [['Ceviz', 25, 'g', 'diger']],
+  yogurt: [['Yoğurt', 200, 'g', 'sut']],
+  kefir: [['Kefir', 200, 'ml', 'sut']],
+  tavuk: [['Tavuk göğsü (çiğ)', 190, 'g', 'et']],
+  tavuksote: [['Tavuk göğsü (çiğ)', 200, 'g', 'et'], ['Biber-domates', 100, 'g', 'sebze'], ['Zeytinyağı', 10, 'g', 'diger']],
+  kofte: [['Kıyma', 120, 'g', 'et']],
+  somon: [['Somon fileto', 160, 'g', 'et']],
+  levrek: [['Levrek', 200, 'g', 'et']],
+  tonsalata: [['Konserve ton balığı', 100, 'g', 'et'], ['Yeşillik-sebze', 150, 'g', 'sebze'], ['Zeytinyağı', 10, 'g', 'diger']],
+  bulgur: [['Bulgur', 50, 'g', 'tahil']],
+  pilav: [['Pirinç', 60, 'g', 'tahil']],
+  makarna: [['Makarna', 80, 'g', 'tahil'], ['Mevsim sebzesi', 100, 'g', 'sebze']],
+  patates: [['Patates', 200, 'g', 'sebze']],
+  mercimek: [['Kırmızı mercimek', 50, 'g', 'tahil'], ['Soğan-havuç', 60, 'g', 'sebze']],
+  fasulye: [['Kuru fasulye', 70, 'g', 'tahil'], ['Soğan-salça', 40, 'g', 'sebze']],
+  nohut: [['Nohut', 70, 'g', 'tahil'], ['Soğan-salça', 40, 'g', 'sebze']],
+  sebze: [['Mevsim sebzesi', 250, 'g', 'sebze'], ['Zeytinyağı', 10, 'g', 'diger']],
+  salata: [['Yeşillik-sebze', 200, 'g', 'sebze'], ['Zeytinyağı', 5, 'g', 'diger']],
+};
+
+export const KATEGORILER = [
+  { id: 'sebze', ad: '🥬 Sebze ve meyve' },
+  { id: 'et', ad: '🥩 Et, tavuk, balık' },
+  { id: 'sut', ad: '🥛 Süt ürünleri ve yumurta' },
+  { id: 'tahil', ad: '🌾 Tahıl ve bakliyat' },
+  { id: 'diger', ad: '🫒 Diğer' },
+  { id: 'elle', ad: '✍️ Elle eklediklerin' },
+];
+
+const yukari = (x, adim) => Math.ceil(x / adim) * adim;
+
+// Alışveriş listesi: planlı (henüz yenmemiş) öğünlerin malzemeleri toplanır.
+// Dönüş: [{ ad, kategori, miktar, birim }] — g/ml için yuvarlanmış, adet/dilim için tam sayı
 export function alisverisListesi(plan, gunler) {
   const m = {};
   for (const g of gunler) {
     for (const k of plan[g] || []) {
       if (k.yenildi) continue;
-      const anahtar = k.yemekId || k.ad;
-      if (!m[anahtar]) m[anahtar] = { ad: k.ad, porsiyon: k.porsiyon && k.yemekId ? (BY[k.yemekId] || {}).porsiyon : '', adet: 0 };
-      m[anahtar].adet += k.carpan || 1;
+      const malz = k.yemekId && MALZEME[k.yemekId];
+      if (!malz) {
+        const anahtar = `elle|${k.ad}`;
+        if (!m[anahtar]) m[anahtar] = { ad: k.ad, kategori: 'elle', miktar: 0, birim: 'porsiyon' };
+        m[anahtar].miktar += k.carpan || 1;
+        continue;
+      }
+      for (const [ad, miktar, birim, kategori] of malz) {
+        const anahtar = `${ad}|${birim}`;
+        if (!m[anahtar]) m[anahtar] = { ad, kategori, miktar: 0, birim };
+        m[anahtar].miktar += miktar * (k.carpan || 1);
+      }
     }
   }
-  return Object.values(m).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+  return Object.values(m)
+    .map((x) => {
+      if (x.birim === 'g' || x.birim === 'ml') {
+        const miktar = yukari(x.miktar, x.miktar >= 500 ? 50 : 10);
+        return miktar >= 1000 ? { ...x, miktar: Math.round(miktar / 100) / 10, birim: x.birim === 'g' ? 'kg' : 'L' } : { ...x, miktar };
+      }
+      if (x.birim === 'porsiyon') return { ...x, miktar: Math.round(x.miktar * 100) / 100 };
+      return { ...x, miktar: Math.ceil(x.miktar - 1e-9) };
+    })
+    .sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
 }
 
 export { gunEkle };

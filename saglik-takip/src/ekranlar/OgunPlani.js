@@ -7,7 +7,8 @@ import { Kart, Yazi, Dugme, Chip, Bar, useGiris } from '../ui';
 import { gunAnahtar, gunEkle, haftaBasi, haftaGunu, GUN_KISA, uzunTarih, kisaTarih, tarihe } from '../dates';
 import { analiz } from '../profil';
 import { siraliNoktalar, trendHesapla } from '../kilo';
-import { YEMEKLER, OGUN_ADLARI, kalemYap, planOlustur, gunToplam, alisverisListesi } from '../yemeklib';
+import { YEMEKLER, OGUN_ADLARI, KATEGORILER, planOlustur, ogunAlternatifi, gunToplam, alisverisListesi } from '../yemeklib';
+import YemekSecici from '../YemekSecici';
 
 const OGUNLER = [
   { id: 'kahvalti', ik: '🌅' },
@@ -20,109 +21,97 @@ const sayi = (m) => {
   return isFinite(v) && v >= 0 ? v : 0;
 };
 
-function EkleModal({ ogun, kayitli, onEkle, onKapat }) {
+function OtomatikModal({ varsayilanKcal, gunler, bugun, tercih, onUygula, onKapat }) {
   const t = useTema();
   const girdi = useGiris();
-  const insets = useSafeAreaInsets();
-  const [ara, setAra] = useState('');
-  const [elle, setElle] = useState(false);
-  const [ad, setAd] = useState('');
-  const [kcal, setKcal] = useState('');
-  const q = ara.trim().toLowerCase();
-  const liste = YEMEKLER.filter((y) => !q || y.ad.toLowerCase().includes(q));
-  const kay = kayitli.filter((k) => !q || k.ad.toLowerCase().includes(q));
+  const [kapsam, setKapsam] = useState('hafta');
+  const [diyet, setDiyet] = useState(tercih.diyet || 'her');
+  const [haric, setHaric] = useState(tercih.haric || []);
+  const [haricAcik, setHaricAcik] = useState(false);
+  const [kcal, setKcal] = useState(String(varsayilanKcal));
+  const kcalSayi = Math.round(sayi(kcal));
+  const kalanGunler = gunler.filter((g) => g >= bugun);
+  const degis = (id) => setHaric(haric.includes(id) ? haric.filter((x) => x !== id) : [...haric, id]);
   return (
-    <Modal visible animationType="slide" onRequestClose={onKapat}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 }}>
-          <Yazi kalin boy={19} stil={{ flex: 1 }}>{`${OGUN_ADLARI[ogun]} için yemek seç`}</Yazi>
-          <Pressable onPress={onKapat} hitSlop={10}>
-            <Text style={{ color: t.ana, fontWeight: '800', fontSize: 15 }}>Kapat</Text>
-          </Pressable>
-        </View>
-        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          <TextInput value={ara} onChangeText={setAra} placeholder="Yemek ara" placeholderTextColor={t.soluk} style={girdi} />
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 20 }}>
-          {kay.length ? (
-            <>
-              <Text style={{ color: t.soluk, fontSize: 12, fontWeight: '800', marginVertical: 6 }}>⭐ KAYITLI YEMEKLERİM</Text>
-              <View style={{ backgroundColor: t.kart, borderRadius: 14, marginBottom: 10 }}>
-                {kay.map((k, i) => (
-                  <Pressable key={k.id} onPress={() => onEkle({ ogun, ad: k.ad, porsiyon: '', carpan: 1, kcal: k.kcal, protein: k.protein || 0, karb: k.karb || 0, yag: k.yag || 0 })} style={{ padding: 13, borderBottomWidth: i === kay.length - 1 ? 0 : 0.5, borderBottomColor: t.cizgi }}>
-                    <Yazi boy={15}>{k.ad}</Yazi>
-                    <Yazi soluk boy={12}>{`${k.kcal} kcal`}</Yazi>
-                  </Pressable>
+    <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}>
+        <View style={{ backgroundColor: t.kart, borderRadius: 18, padding: 18, maxHeight: '92%' }}>
+          <ScrollView keyboardShouldPersistTaps="handled">
+            <Yazi kalin boy={17} stil={{ marginBottom: 10 }}>Otomatik öğün planı</Yazi>
+            <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Hangi günler?</Yazi>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <Chip secili={kapsam === 'hafta'} onPress={() => setKapsam('hafta')}>{`Bu hafta (${kalanGunler.length} gün)`}</Chip>
+              <Chip secili={kapsam === 'sonraki'} onPress={() => setKapsam('sonraki')}>Gelecek hafta</Chip>
+              <Chip secili={kapsam === 'iki'} onPress={() => setKapsam('iki')}>İki hafta</Chip>
+            </View>
+            <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Beslenme tarzı</Yazi>
+            <View style={{ flexDirection: 'row' }}>
+              <Chip secili={diyet === 'her'} onPress={() => setDiyet('her')}>Her şey</Chip>
+              <Chip secili={diyet === 'veg'} onPress={() => setDiyet('veg')}>Vejetaryen</Chip>
+            </View>
+            <Pressable onPress={() => setHaricAcik(!haricAcik)} style={{ paddingVertical: 4, marginBottom: 6 }}>
+              <Yazi soluk boy={13}>{`${haricAcik ? '▾' : '▸'} Sevmediğim yemekler${haric.length ? ` (${haric.length} seçili)` : ''}`}</Yazi>
+            </Pressable>
+            {haricAcik ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
+                {YEMEKLER.map((y) => (
+                  <Chip key={y.id} secili={haric.includes(y.id)} renk={t.tehlike} onPress={() => degis(y.id)}>{y.ad}</Chip>
                 ))}
               </View>
-            </>
-          ) : null}
-          <Text style={{ color: t.soluk, fontSize: 12, fontWeight: '800', marginVertical: 6 }}>HAZIR YEMEKLER (YAKLAŞIK DEĞERLER)</Text>
-          <View style={{ backgroundColor: t.kart, borderRadius: 14 }}>
-            {liste.map((y, i) => (
-              <Pressable key={y.id} onPress={() => onEkle({ ogun, ...kalemYap(ogun, y, 1) })} style={{ padding: 13, borderBottomWidth: i === liste.length - 1 ? 0 : 0.5, borderBottomColor: t.cizgi }}>
-                <Yazi boy={15}>{y.ad}</Yazi>
-                <Yazi soluk boy={12}>{`${y.porsiyon} · ${y.kcal} kcal · P ${y.protein} K ${y.karb} Y ${y.yag}`}</Yazi>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable onPress={() => setElle(!elle)} style={{ paddingVertical: 14 }}>
-            <Text style={{ color: t.ana, fontWeight: '800' }}>{elle ? '▾ Kendi yemeğini ekle' : '▸ Listede yok mu? Kendi yemeğini ekle'}</Text>
-          </Pressable>
-          {elle ? (
-            <Kart>
-              <TextInput value={ad} onChangeText={setAd} placeholder="Yemek adı" placeholderTextColor={t.soluk} style={[girdi, { marginBottom: 8 }]} maxLength={60} />
-              <TextInput value={kcal} onChangeText={setKcal} placeholder="Kalori (kcal)" placeholderTextColor={t.soluk} keyboardType="number-pad" style={girdi} />
-              <Dugme baslik="Plana ekle" devre={!ad.trim() || sayi(kcal) <= 0} onPress={() => onEkle({ ogun, ad: ad.trim(), porsiyon: '', carpan: 1, kcal: Math.round(sayi(kcal)), protein: 0, karb: 0, yag: 0 })} stil={{ marginTop: 10 }} />
-            </Kart>
-          ) : null}
-        </ScrollView>
+            ) : null}
+            <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Günlük kalori hedefi</Yazi>
+            <TextInput value={kcal} onChangeText={setKcal} keyboardType="number-pad" style={girdi} />
+            <Yazi soluk boy={12} stil={{ marginTop: 8 }}>Daha önce "yedim" işaretlediğin öğünler korunur, diğer planlar değişir. Her basışta farklı bir plan çıkar. Değerler yaklaşıktır; diyetisyen planının yerini tutmaz.</Yazi>
+            <View style={{ flexDirection: 'row', marginTop: 14 }}>
+              <Dugme baslik="Vazgeç" dolu={false} renk={t.soluk} onPress={onKapat} stil={{ flex: 1, marginRight: 8 }} />
+              <Dugme baslik="Planla" devre={kcalSayi < 1000 || kcalSayi > 4500} onPress={() => onUygula({ kapsam, diyet, haric, kcal: kcalSayi })} stil={{ flex: 1 }} />
+            </View>
+          </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-function OtomatikModal({ varsayilanKcal, gunler, bugun, onUygula, onKapat }) {
+function PorsiyonModal({ kalem, onKaydet, onKapat }) {
   const t = useTema();
-  const girdi = useGiris();
-  const [kapsam, setKapsam] = useState('hafta');
-  const [diyet, setDiyet] = useState('her');
-  const [kcal, setKcal] = useState(String(varsayilanKcal));
-  const kcalSayi = Math.round(sayi(kcal));
-  const kalanGunler = gunler.filter((g) => g >= bugun);
+  const [c, setC] = useState(kalem.carpan || 1);
+  const o = c / (kalem.carpan || 1);
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onKapat}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 20 }}>
+      <View style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 24 }}>
         <View style={{ backgroundColor: t.kart, borderRadius: 18, padding: 18 }}>
-          <Yazi kalin boy={17} stil={{ marginBottom: 10 }}>Otomatik öğün planı</Yazi>
-          <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Hangi günler?</Yazi>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <Chip secili={kapsam === 'hafta'} onPress={() => setKapsam('hafta')}>{`Bu hafta (${kalanGunler.length} gün)`}</Chip>
-            <Chip secili={kapsam === 'sonraki'} onPress={() => setKapsam('sonraki')}>Gelecek hafta</Chip>
-            <Chip secili={kapsam === 'iki'} onPress={() => setKapsam('iki')}>İki hafta</Chip>
+          <Yazi kalin boy={17}>{kalem.ad}</Yazi>
+          <Yazi soluk boy={13} stil={{ marginBottom: 12 }}>Porsiyonu değiştir</Yazi>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={() => setC(Math.max(0.25, Math.round((c - 0.25) * 100) / 100))} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.bos, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: t.yazi, fontSize: 24, fontWeight: '700' }}>−</Text>
+            </Pressable>
+            <Yazi kalin boy={22} stil={{ minWidth: 150, textAlign: 'center' }}>{`${String(c).replace('.', ',')} porsiyon`}</Yazi>
+            <Pressable onPress={() => setC(Math.min(4, Math.round((c + 0.25) * 100) / 100))} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.bos, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: t.yazi, fontSize: 24, fontWeight: '700' }}>+</Text>
+            </Pressable>
           </View>
-          <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Beslenme tarzı</Yazi>
-          <View style={{ flexDirection: 'row' }}>
-            <Chip secili={diyet === 'her'} onPress={() => setDiyet('her')}>Her şey</Chip>
-            <Chip secili={diyet === 'veg'} onPress={() => setDiyet('veg')}>Vejetaryen</Chip>
-          </View>
-          <Yazi soluk boy={13} stil={{ marginBottom: 6 }}>Günlük kalori hedefi</Yazi>
-          <TextInput value={kcal} onChangeText={setKcal} keyboardType="number-pad" style={girdi} />
-          <Yazi soluk boy={12} stil={{ marginTop: 8 }}>Daha önce "yedim" işaretlediğin öğünler korunur, diğer planlar değişir. Değerler yaklaşıktır; bir diyetisyenin planının yerini tutmaz.</Yazi>
-          <View style={{ flexDirection: 'row', marginTop: 14 }}>
+          <Yazi soluk boy={13} stil={{ textAlign: 'center', marginTop: 10 }}>{`${Math.round(kalem.kcal * o)} kcal · P ${Math.round(kalem.protein * o)} · K ${Math.round(kalem.karb * o)} · Y ${Math.round(kalem.yag * o)}`}</Yazi>
+          <View style={{ flexDirection: 'row', marginTop: 16 }}>
             <Dugme baslik="Vazgeç" dolu={false} renk={t.soluk} onPress={onKapat} stil={{ flex: 1, marginRight: 8 }} />
-            <Dugme baslik="Planla" devre={kcalSayi < 1000 || kcalSayi > 4500} onPress={() => onUygula({ kapsam, diyet, kcal: kcalSayi })} stil={{ flex: 1 }} />
+            <Dugme baslik="Kaydet" onPress={() => onKaydet(c)} stil={{ flex: 1 }} />
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
+
+const miktarYaz = (x) => `${String(Math.round(x.miktar * 100) / 100).replace('.', ',')} ${x.birim}`;
 
 function AlisverisModal({ liste, onKapat }) {
   const t = useTema();
   const insets = useSafeAreaInsets();
-  const metin = liste.map((x) => `• ${x.ad} — ${String(Math.round(x.adet * 100) / 100).replace('.', ',')} porsiyon${x.porsiyon ? ` (${x.porsiyon})` : ''}`).join('\n');
+  const metin = KATEGORILER.map((k) => {
+    const l = liste.filter((x) => x.kategori === k.id);
+    return l.length ? `${k.ad}\n${l.map((x) => `• ${x.ad} — ${miktarYaz(x)}`).join('\n')}` : null;
+  }).filter(Boolean).join('\n\n');
   return (
     <Modal visible animationType="slide" onRequestClose={onKapat}>
       <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
@@ -133,20 +122,29 @@ function AlisverisModal({ liste, onKapat }) {
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 20 }}>
-          <Yazi soluk boy={13} stil={{ marginBottom: 8 }}>Seçili haftanın henüz yenmemiş planlı öğünlerinden. Porsiyon sayısı, her yemeğin ölçüsüne göre alınacak miktarı gösterir.</Yazi>
+          <Yazi soluk boy={13} stil={{ marginBottom: 8 }}>Seçili haftanın henüz yenmemiş planlı öğünlerinin çiğ malzemeleri. Miktarlar yaklaşıktır.</Yazi>
           {liste.length ? (
-            <View style={{ backgroundColor: t.kart, borderRadius: 14 }}>
-              {liste.map((x, i) => (
-                <View key={x.ad} style={{ flexDirection: 'row', padding: 13, borderBottomWidth: i === liste.length - 1 ? 0 : 0.5, borderBottomColor: t.cizgi }}>
-                  <Yazi boy={15} stil={{ flex: 1 }}>{x.ad}</Yazi>
-                  <Yazi soluk boy={14}>{`${String(Math.round(x.adet * 100) / 100).replace('.', ',')} porsiyon`}</Yazi>
+            KATEGORILER.map((k) => {
+              const l = liste.filter((x) => x.kategori === k.id);
+              if (!l.length) return null;
+              return (
+                <View key={k.id} style={{ marginBottom: 10 }}>
+                  <Text style={{ color: t.soluk, fontSize: 12, fontWeight: '800', marginVertical: 6 }}>{k.ad.toUpperCase()}</Text>
+                  <View style={{ backgroundColor: t.kart, borderRadius: 14 }}>
+                    {l.map((x, i) => (
+                      <View key={x.ad + x.birim} style={{ flexDirection: 'row', padding: 13, borderBottomWidth: i === l.length - 1 ? 0 : 0.5, borderBottomColor: t.cizgi }}>
+                        <Yazi boy={15} stil={{ flex: 1 }}>{x.ad}</Yazi>
+                        <Yazi soluk boy={14}>{miktarYaz(x)}</Yazi>
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              ))}
-            </View>
+              );
+            })
           ) : (
             <Kart><Yazi soluk>Bu hafta için planlı öğün yok.</Yazi></Kart>
           )}
-          {liste.length ? <Dugme baslik="Listeyi paylaş / kopyala" onPress={() => Share.share({ message: `Alışveriş listesi\n${metin}` }).catch(() => {})} stil={{ marginTop: 14 }} /> : null}
+          {liste.length ? <Dugme baslik="Listeyi paylaş / kopyala" onPress={() => Share.share({ message: `Alışveriş listesi\n\n${metin}` }).catch(() => {})} stil={{ marginTop: 6 }} /> : null}
         </ScrollView>
       </View>
     </Modal>
@@ -155,7 +153,7 @@ function AlisverisModal({ liste, onKapat }) {
 
 export default function OgunPlani() {
   const t = useTema();
-  const { data, planEkle, planSil, planGunleriYaz, planTemizle, planYenildiDegis } = useVeri();
+  const { data, planEkle, planSil, planGunleriYaz, planTemizle, planYenildiDegis, planKalemGuncelle, planOgunDegistir, ayarYaz } = useVeri();
   const bugun = gunAnahtar();
   const [ofset, setOfset] = useState(0);
   const hb = gunEkle(haftaBasi(bugun), ofset * 7);
@@ -165,6 +163,8 @@ export default function OgunPlani() {
   const [ekle, setEkle] = useState(null);
   const [otomatik, setOtomatik] = useState(false);
   const [alisveris, setAlisveris] = useState(false);
+  const [porsiyon, setPorsiyon] = useState(null); // düzenlenen kalem
+  const [sayac, setSayac] = useState(0);
 
   const noktalar = siraliNoktalar(data.weights);
   const trend = trendHesapla(noktalar);
@@ -177,14 +177,17 @@ export default function OgunPlani() {
   const top = gunToplam(liste);
   const gecmisMi = secili <= bugun;
 
-  const uygula = ({ kapsam, diyet, kcal }) => {
+  const tercih = data.settings.yemekTercih || { diyet: 'her', haric: [] };
+
+  const uygula = ({ kapsam, diyet, haric, kcal }) => {
     const haftalar = kapsam === 'hafta' ? [0] : kapsam === 'sonraki' ? [1] : [0, 1];
     const hedefGunler = [];
     for (const h of haftalar) for (let i = 0; i < 7; i++) {
       const g = gunEkle(haftaBasi(bugun), h * 7 + i);
       if (g >= bugun) hedefGunler.push(g);
     }
-    planGunleriYaz(planOlustur({ kcal, diyet, gunler: hedefGunler }));
+    ayarYaz({ yemekTercih: { diyet, haric } });
+    planGunleriYaz(planOlustur({ kcal, diyet, gunler: hedefGunler, haric, tohum: Math.floor(Math.random() * 6) }));
     setOtomatik(false);
     if (hedefGunler.length) {
       setOfset(kapsam === 'sonraki' ? 1 : 0);
@@ -232,6 +235,19 @@ export default function OgunPlani() {
               <Text style={{ fontSize: 20, marginRight: 8 }}>{o.ik}</Text>
               <Yazi kalin boy={16} stil={{ flex: 1 }}>{OGUN_ADLARI[o.id]}</Yazi>
               <Yazi soluk boy={13} stil={{ marginRight: 12 }}>{kc ? `${Math.round(kc)} kcal` : ''}</Yazi>
+              {l.some((k) => !k.yenildi) ? (
+                <Pressable
+                  onPress={() => {
+                    setSayac(sayac + 1);
+                    planOgunDegistir(secili, o.id, ogunAlternatifi({ ogun: o.id, mevcut: l.filter((k) => !k.yenildi), diyet: tercih.diyet, haric: tercih.haric, tohum: sayac + 1 }));
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel="Başka öner"
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, marginRight: 6, borderRadius: 16, backgroundColor: t.bos }}
+                >
+                  <Text style={{ fontSize: 14 }}>🔄</Text>
+                </Pressable>
+              ) : null}
               <Pressable onPress={() => setEkle(o.id)} hitSlop={8} style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, backgroundColor: t.ana + '22' }}>
                 <Text style={{ color: t.ana, fontWeight: '800' }}>+ Ekle</Text>
               </Pressable>
@@ -246,10 +262,10 @@ export default function OgunPlani() {
                 >
                   <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{k.yenildi ? '✓' : ''}</Text>
                 </Pressable>
-                <View style={{ flex: 1 }}>
+                <Pressable style={{ flex: 1 }} onPress={() => !k.yenildi && setPorsiyon(k)}>
                   <Yazi boy={14} soluk={k.yenildi}>{k.ad}</Yazi>
                   <Yazi soluk boy={12}>{`${k.porsiyon ? k.porsiyon + ' · ' : ''}${k.kcal} kcal · P ${Math.round(k.protein || 0)}`}</Yazi>
-                </View>
+                </Pressable>
                 <Pressable onPress={() => planSil(secili, k.id)} hitSlop={8} style={{ paddingHorizontal: 6 }}>
                   <Text style={{ color: t.tehlike, fontSize: 16 }}>✕</Text>
                 </Pressable>
@@ -258,7 +274,7 @@ export default function OgunPlani() {
           </Kart>
         );
       })}
-      {!gecmisMi && liste.length ? <Yazi soluk boy={12} stil={{ textAlign: 'center', marginBottom: 8 }}>Yediğinde ✓'e dokun: öğün günlük kaydına işlenir (ileri günler için o gün açılır).</Yazi> : null}
+      {liste.length ? <Yazi soluk boy={12} stil={{ textAlign: 'center', marginBottom: 8 }}>{gecmisMi ? 'Yediğine ✓ ile işaretle, porsiyonu değiştirmek için yemeğe dokun, 🔄 ile başka bir öğün öner.' : 'Porsiyonu değiştirmek için yemeğe dokun, 🔄 ile başka bir öğün öner. ✓ o gün açılır.'}</Yazi> : null}
 
       <Dugme baslik="✨  Otomatik planla" onPress={() => setOtomatik(true)} />
       <View style={{ flexDirection: 'row', marginTop: 8 }}>
@@ -268,7 +284,7 @@ export default function OgunPlani() {
       <Yazi soluk boy={11} stil={{ textAlign: 'center', marginTop: 12 }}>Hazır yemek değerleri yaklaşıktır; porsiyon ve pişirme yöntemine göre değişir.</Yazi>
 
       {ekle ? (
-        <EkleModal
+        <YemekSecici
           ogun={ekle}
           kayitli={data.yemek.kayitli}
           onKapat={() => setEkle(null)}
@@ -278,7 +294,8 @@ export default function OgunPlani() {
           }}
         />
       ) : null}
-      {otomatik ? <OtomatikModal varsayilanKcal={hedefKcal} gunler={gunler} bugun={bugun} onUygula={uygula} onKapat={() => setOtomatik(false)} /> : null}
+      {porsiyon ? <PorsiyonModal kalem={porsiyon} onKapat={() => setPorsiyon(null)} onKaydet={(c) => { planKalemGuncelle(secili, porsiyon.id, c); setPorsiyon(null); }} /> : null}
+      {otomatik ? <OtomatikModal varsayilanKcal={hedefKcal} gunler={gunler} bugun={bugun} tercih={tercih} onUygula={uygula} onKapat={() => setOtomatik(false)} /> : null}
       {alisveris ? <AlisverisModal liste={alisverisListesi(plan, hedefAlisveris)} onKapat={() => setAlisveris(false)} /> : null}
     </View>
   );

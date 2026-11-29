@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, Modal, TextInput, KeyboardAvoidingView } from 'react-native';
 import { useTema } from './theme';
+import { useNav } from './nav';
 
 export function Kart({ children, stil }) {
   const t = useTema();
@@ -151,6 +152,20 @@ export function Cubuklar({ veri, hedef, renk, yukseklik = 90, taban = 0 }) {
           </View>
         );
       })}
+    </View>
+  );
+}
+
+// Ana ekran başlığı + sağda ayarlar dişlisi
+export function BaslikSatiri({ baslik, stil }) {
+  const t = useTema();
+  const { ayarlarAc } = useNav();
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, stil]}>
+      <Text style={{ fontSize: 28, fontWeight: '700', color: t.yazi }}>{baslik}</Text>
+      <Pressable onPress={ayarlarAc} hitSlop={10} accessibilityLabel="Ayarlar" style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.kart, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 19 }}>⚙️</Text>
+      </Pressable>
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Segment } from '../ui';
+import { Kart, Yazi, Dugme, Segment, BaslikSatiri } from '../ui';
 import Istatistik from '../Istatistik';
 import { gunAnahtar } from '../dates';
 import * as S from '../streak';
@@ -19,7 +19,7 @@ export default function Aliskanliklar() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }}>
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Alışkanlıklar</Yazi>
+      <BaslikSatiri baslik="Alışkanlıklar" stil={{ marginBottom: 14 }} />
       <Segment secenekler={[{ id: 'liste', ad: 'Liste' }, { id: 'istatistik', ad: 'İstatistik' }]} secili={bolum} onSec={setBolum} />
 
       {bolum === 'istatistik' ? (

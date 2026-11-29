@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { View, TextInput, Text } from 'react-native';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Chip, Bolum, useGiris } from '../ui';
+import { Kart, Yazi, Chip, Bolum, Dugme, useGiris } from '../ui';
 import { AKTIVITE, analiz } from '../profil';
 import { siraliNoktalar, trendHesapla } from '../kilo';
+import { useNav } from '../nav';
 
-function Satir({ ad, deger, alt }) {
+function Satir({ ad, deger, alt, buton }) {
   const t = useTema();
   return (
     <View style={{ paddingVertical: 8, borderBottomWidth: 0.5, borderBottomColor: t.cizgi }}>
@@ -15,6 +16,7 @@ function Satir({ ad, deger, alt }) {
         <Yazi kalin boy={14} stil={{ marginLeft: 10, flexShrink: 1, textAlign: 'right' }}>{deger}</Yazi>
       </View>
       {alt ? <Yazi soluk boy={12} stil={{ marginTop: 2 }}>{alt}</Yazi> : null}
+      {buton ? <Dugme baslik={buton.baslik} dolu={false} onPress={buton.onPress} stil={{ paddingVertical: 8, marginTop: 8, alignSelf: 'flex-start' }} /> : null}
     </View>
   );
 }
@@ -22,7 +24,8 @@ function Satir({ ad, deger, alt }) {
 export default function Analiz() {
   const t = useTema();
   const girdi = useGiris();
-  const { data, profilYaz } = useVeri();
+  const { data, profilYaz, habitEkle, habitGuncelle } = useVeri();
+  const { toast, sekmeAc } = useNav();
   const p = data.profil;
   const [yas, setYas] = useState(p.yas ? String(p.yas) : '');
   const [boy, setBoy] = useState(p.boy ? String(p.boy) : '');
@@ -44,6 +47,20 @@ export default function Analiz() {
     profilYaz({ boy: isFinite(v) && v >= 90 && v <= 230 ? v : null });
   };
   const aralik = (x, b) => `${x[0]}–${x[1]} ${b}`;
+
+  // Analizdeki öneriyi tek dokunuşla alışkanlık hedefine çevir (aynı adlı alışkanlık varsa hedefi güncellenir)
+  const hedefYap = (spec) => {
+    const var_ = data.habits.find((h) => h.ad === spec.ad);
+    if (var_) {
+      habitGuncelle(var_.id, { hedef: spec.hedef || null, birim: spec.birim || '', otomatik: spec.otomatik || var_.otomatik || null, tur: spec.tur || var_.tur, n: spec.n || var_.n });
+      toast(`${spec.ad}: hedef güncellendi`);
+    } else {
+      habitEkle({ ad: spec.ad, ikon: spec.ikon, renk: spec.renk, tur: spec.tur || 'gunluk', n: spec.n || 3, gunler: [0, 1, 2, 3, 4, 5, 6], hedef: spec.hedef || null, birim: spec.birim || '', hatirlatici: null, otomatik: spec.otomatik || null });
+      toast(`${spec.ad} alışkanlığı eklendi`);
+    }
+  };
+  const bardakMl = data.settings.bardakMl || 250;
+  const suBardak = a.su ? Math.max(1, Math.round((a.su.litre * 1000) / bardakMl)) : null;
 
   return (
     <View>
@@ -106,12 +123,13 @@ export default function Analiz() {
               <Satir
                 ad={a.hedef.mod === 'ver' ? 'Kilo vermek için günlük hedef' : a.hedef.mod === 'al' ? 'Kilo almak için günlük hedef' : 'Kiloyu korumak için günlük hedef'}
                 deger={`${a.hedef.kcal} kcal`}
+                buton={{ baslik: '🍽️ Bu hedefle öğün planı yap', onPress: () => sekmeAc('beslenme') }}
                 alt={
                   a.hedef.mod === 'koru'
                     ? hedefKilo
                       ? 'Hedef kilona çok yakınsın.'
                       : 'Vücut sekmesinden hedef kilo girersen hedef kalori ona göre ayarlanır.'
-                    : `Haftada yaklaşık ${Math.abs(a.hedef.haftalikKg)} kg, ${hedefKilo} kg'a ~${a.hedef.hafta} hafta`
+                    : `Haftada yaklaşık ${String(Math.abs(a.hedef.haftalikKg)).replace('.', ',')} kg, ${hedefKilo} kg'a ~${a.hedef.hafta} hafta`
                 }
               />
               <Satir ad="Protein" deger={`${a.makro.p} g`} alt={`Önerilen aralık ${a.protein.aralik[0]}–${a.protein.aralik[1]} g (kilo başına ${a.protein.gkg[0]}–${a.protein.gkg[1]} g)`} />
@@ -121,16 +139,16 @@ export default function Analiz() {
           ) : (
             <Yazi soluk boy={12} stil={{ marginTop: 8 }}>18 yaş altında kalori hedefi hesaplanmaz; gelişim çağında beslenme planını bir hekim ya da diyetisyenle yap.</Yazi>
           )}
-          {a.su ? <Satir ad="Su" deger={`~${a.su.litre} L (${a.su.bardak} bardak)`} alt="Kilo başına yaklaşık 33 ml; sıcakta ve egzersizde artar. İçecek ve yiyeceklerden gelen su dahildir." /> : null}
+          {a.su ? <Satir ad="Su" deger={`~${String(a.su.litre).replace('.', ',')} L (${suBardak} bardak)`} alt="Kilo başına yaklaşık 33 ml; sıcakta ve egzersizde artar. İçecek ve yiyeceklerden gelen su dahildir." buton={{ baslik: '💧 Su alışkanlığı yap', onPress: () => hedefYap({ ad: 'Su iç', ikon: '💧', renk: '#2563EB', hedef: suBardak, birim: 'bardak' }) }} /> : null}
         </Kart>
       ) : null}
 
       {a.uyku ? (
         <Kart>
           <Bolum>Aktivite ve uyku</Bolum>
-          <Satir ad="Uyku" deger={aralik(a.uyku, 'saat')} alt="Yaşına göre önerilen gece uykusu" />
-          {a.adim ? <Satir ad="Günlük adım" deger={`${a.adim[0].toLocaleString('tr-TR')}–${a.adim[1].toLocaleString('tr-TR')} adım`} alt={p.yas >= 60 ? '60 yaş üstünde 6.000–8.000 adım çoğu fayda için yeterli' : null} /> : null}
-          <Satir ad="Haftalık hareket (WHO)" deger="" alt={a.haftalikAktivite} />
+          <Satir ad="Uyku" deger={aralik(a.uyku, 'saat')} alt="Yaşına göre önerilen gece uykusu" buton={{ baslik: `😴 ${a.uyku[0]} saat uyku alışkanlığı yap`, onPress: () => hedefYap({ ad: `${a.uyku[0]} saat uyu`, ikon: '😴', renk: '#9333EA', otomatik: { kaynak: 'uyku', esik: a.uyku[0] } }) }} />
+          {a.adim ? <Satir ad="Günlük adım" deger={`${a.adim[0].toLocaleString('tr-TR')}–${a.adim[1].toLocaleString('tr-TR')} adım`} alt={p.yas >= 60 ? '60 yaş üstünde 6.000–8.000 adım çoğu fayda için yeterli' : null} buton={{ baslik: `🚶 ${a.adim[0].toLocaleString('tr-TR')} adım alışkanlığı yap`, onPress: () => hedefYap({ ad: `${a.adim[0].toLocaleString('tr-TR')} adım`, ikon: '🚶', renk: '#16A34A', hedef: a.adim[0], birim: 'adım', otomatik: { kaynak: 'adim', esik: a.adim[0] } }) }} /> : null}
+          <Satir ad="Haftalık hareket (WHO)" deger="" alt={a.haftalikAktivite} buton={{ baslik: '🏃 Haftada 3 gün spor alışkanlığı yap', onPress: () => hedefYap({ ad: 'Spor yap', ikon: '🏃', renk: '#EA580C', tur: 'haftada', n: 3, otomatik: { kaynak: 'antrenman', esik: 20 } }) }} />
         </Kart>
       ) : null}
 
