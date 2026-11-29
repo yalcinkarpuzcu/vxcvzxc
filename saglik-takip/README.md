@@ -1,22 +1,25 @@
 # Sağlık Takip (Android)
 
-Kişisel alışkanlık ve kilo takip uygulaması (Expo / React Native). Tüm veri telefonda saklanır; hesap ve sunucu yoktur.
+Kişisel alışkanlık, kilo, egzersiz, beslenme ve akıllı saat takip uygulaması (Expo / React Native). Veri telefonda saklanır; hesap ve sunucu yoktur.
 
-Bu sürüm proje dokümanındaki **Aşama 1 ve 2**'dir:
+## Özellikler (sürüm 1.1)
 
-- **Bugün** ekranı: alışkanlıkları tek dokunuşla işaretle, günlük ilerleme, bugünkü kilo girişi
-- **Alışkanlıklar**: her gün / haftada N gün / belirli günler, sayısal hedef (8 bardak su), renk ve ikon, her alışkanlığa ayrı hatırlatıcı saati
-- **Seri sayacı**: izinli gün seriyi bozmaz; "haftada N" alışkanlıklarda hafta bazında seri
-- **Geçmiş**: ısı haritası, geçmiş güne dokunarak işaretleme
-- **Vücut**: günlük kilo, 7 günlük ortalama trend çizgisi, hedef kilo ve tahmini varış tarihi
-- **Ayarlar**: yedek alma / yedekten yükleme (JSON), test bildirimi
+- **Bugün**: tek dokunuşla alışkanlık işaretleme, sayısal alışkanlıklarda elle sayı girişi, hazırlık skoru, adım/su/kalori özeti, bugünkü kilo
+- **Alışkanlıklar**: her gün / haftada N gün / belirli günler, miktar hedefi, hatırlatıcı, izinli gün, seri, ısı haritası
+- **İstatistik**: gün gün, hafta hafta, ay ay hedefe uyum; kaç hedefe uyuldu, kaçı kaçırıldı; alışkanlık bazında döküm
+- **Otomatik alışkanlık**: adım, uyku ve antrenman saat verisinden kendiliğinden işaretlenir
+- **Antrenman**: haftalık plan, hazır programlar, set/tekrar/ağırlık kaydı, geçen sefer değerleri, ağırlık artışı önerisi, dinlenme sayacı, rekorlar, kardiyo, haftalık 150 dk hedefi
+- **Beslenme**: öğünler, su sayacı, kalori ve makro hedefi, kayıtlı yemekler, **fotoğraftan kalori tahmini** (Claude API, kendi anahtarınla)
+- **Vücut**: kilo + 7 günlük trend + tahmini varış tarihi; **Saat** (Health Connect: adım, uyku, nabız, SpO2, antrenman); **Analiz** (yaş, boy, cinsiyet, aktiviteye göre BMI, kalori, makro, su, uyku, adım, nabız bölgeleri)
+- **Ayarlar**: yedek al / yükle (JSON), test bildirimi, API anahtarı
 
-Sonraki aşamalar: saat verisi (Health Connect), egzersiz, beslenme ve fotoğrafla kalori tahmini, Hazırlık Skoru.
+## Saat verisi
+Redmi Watch → Mi Fitness → Health Connect → bu uygulama. Mi Fitness'ta Health Connect bağlantısını açın, sonra Vücut → Saat → "Health Connect'e bağlan".
 
 ## Geliştirme
 ```
 npm install
-npx expo start      # Expo Go ile dene
+npx expo start      # Expo Go yeterli değil: Health Connect ve kamera için özel derleme gerekir
 ```
 
 ## APK üretme
