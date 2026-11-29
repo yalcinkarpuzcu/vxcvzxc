@@ -6,6 +6,7 @@ import { useTema } from '../theme';
 import { Kart, Yazi, Dugme, Chip, Bar, Bolum, useGiris } from '../ui';
 import { gunAnahtar, haftaBasi, haftaGunu, GUN_UZUN, kisaTarih } from '../dates';
 import { SABLONLAR, hareketAdi, rekor, hacim, haftalikDakika, haftalikHacim, tumHareketler } from '../antrenmanlib';
+import { programOlustur } from '../programlib';
 import HareketSecici from '../HareketSecici';
 import { useNav } from '../nav';
 
@@ -84,6 +85,84 @@ function PlanDuzenle({ gunIdx, baslangic, onKaydet, onSil, onKapat }) {
   );
 }
 
+const HEDEFLER = [
+  { id: 'kas', ad: 'Kas kazanımı' },
+  { id: 'kilo', ad: 'Kilo verme' },
+  { id: 'genel', ad: 'Genel sağlık' },
+];
+
+function ProgramSihirbazi({ yas, ozel, onUygula, onKapat }) {
+  const t = useTema();
+  const insets = useSafeAreaInsets();
+  const [hedef, setHedef] = useState('genel');
+  const [gun, setGun] = useState(3);
+  const [seviye, setSeviye] = useState('baslangic');
+  const [yer, setYer] = useState('salon');
+  const [sonuc, setSonuc] = useState(null);
+
+  const olustur = () => setSonuc(programOlustur({ hedef, gun, seviye, yer, yas: yas || 30 }));
+  const etiket = (b) => <Yazi kalin boy={14} stil={{ marginTop: 14, marginBottom: 8 }}>{b}</Yazi>;
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={onKapat}>
+      <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: insets.top + 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 6 }}>
+          <Pressable onPress={sonuc ? () => setSonuc(null) : onKapat} hitSlop={10}>
+            <Text style={{ color: t.soluk, fontWeight: '600', fontSize: 15 }}>{sonuc ? '‹ Geri' : 'Vazgeç'}</Text>
+          </Pressable>
+          <Yazi kalin boy={18} stil={{ flex: 1, textAlign: 'center' }}>Program oluştur</Yazi>
+          <View style={{ width: 52 }} />
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 30 }}>
+          {!sonuc ? (
+            <>
+              <Yazi soluk boy={13} stil={{ marginTop: 4 }}>Birkaç soruya göre sana uygun haftalık bir program kurarım. Sonra istediğin günü ve hareketi değiştirebilirsin.</Yazi>
+              {etiket('Hedefin ne?')}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {HEDEFLER.map((h) => <Chip key={h.id} secili={hedef === h.id} onPress={() => setHedef(h.id)}>{h.ad}</Chip>)}
+              </View>
+              {etiket('Haftada kaç gün antrenman yapabilirsin?')}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {[2, 3, 4, 5, 6].map((g) => <Chip key={g} secili={gun === g} onPress={() => setGun(g)}>{`${g} gün`}</Chip>)}
+              </View>
+              {etiket('Seviyen?')}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                <Chip secili={seviye === 'baslangic'} onPress={() => setSeviye('baslangic')}>Yeni başlıyorum</Chip>
+                <Chip secili={seviye === 'orta'} onPress={() => setSeviye('orta')}>Düzenli antrenman yapıyorum</Chip>
+              </View>
+              {etiket('Nerede çalışacaksın?')}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                <Chip secili={yer === 'salon'} onPress={() => setYer('salon')}>Spor salonu</Chip>
+                <Chip secili={yer === 'ev'} onPress={() => setYer('ev')}>Evde (ekipmansız)</Chip>
+              </View>
+              <Yazi soluk boy={12} stil={{ marginTop: 10 }}>{yas ? `Yaşın (${yas}) programa göre ayarlanır.` : 'Yaşını Vücut → Analiz bölümüne girersen program yaşına göre ayarlanır.'}</Yazi>
+              <Dugme baslik="Programı oluştur" onPress={olustur} stil={{ marginTop: 20 }} />
+            </>
+          ) : (
+            <>
+              <Yazi kalin boy={20} stil={{ marginTop: 6, marginBottom: 2 }}>{sonuc.baslik}</Yazi>
+              <Yazi soluk boy={13} stil={{ marginBottom: 10 }}>{`${HEDEFLER.find((h) => h.id === hedef).ad} · ${yer === 'ev' ? 'evde' : 'salonda'} · ${seviye === 'baslangic' ? 'başlangıç' : 'orta seviye'}`}</Yazi>
+              {Object.keys(sonuc.plan).map((i) => (
+                <Kart key={i} stil={{ paddingVertical: 12 }}>
+                  <Yazi kalin boy={15}>{`${GUN_UZUN[i]} · ${sonuc.plan[i].ad}`}</Yazi>
+                  {sonuc.plan[i].hareketler.map((x, j) => (
+                    <Yazi key={j} soluk boy={13}>{`${hareketAdi(x.hid, ozel)} · ${x.set}×${x.tekrar}`}</Yazi>
+                  ))}
+                </Kart>
+              ))}
+              <Kart stil={{ backgroundColor: t.ana + '18' }}>
+                {sonuc.notlar.map((n, i) => <Yazi key={i} boy={13} stil={{ marginBottom: 4 }}>{`• ${n}`}</Yazi>)}
+              </Kart>
+              <Yazi soluk boy={12} stil={{ marginBottom: 10 }}>Uygularsan mevcut haftalık planın bununla değişir; geçmiş kayıtların silinmez.</Yazi>
+              <Dugme baslik="Planıma uygula" onPress={() => onUygula(sonuc.plan)} />
+            </>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 function KardiyoModal({ onKaydet, onKapat }) {
   const t = useTema();
   const girdi = useGiris();
@@ -122,6 +201,7 @@ export default function Antrenman() {
   const { openSeans } = useNav();
   const [duzenle, setDuzenle] = useState(null); // gün indeksi
   const [kardiyo, setKardiyo] = useState(false);
+  const [sihirbaz, setSihirbaz] = useState(false);
   const bugun = gunAnahtar();
   const gunIdx = haftaGunu(bugun);
   const plan = data.antrenman.plan;
@@ -202,7 +282,8 @@ export default function Antrenman() {
             <Text style={{ color: t.soluk, fontSize: 18 }}>›</Text>
           </Pressable>
         ))}
-        <Yazi soluk boy={13} stil={{ marginTop: 14, marginBottom: 6 }}>Hazır programlar</Yazi>
+        <Dugme baslik="✨  Bana program oluştur" onPress={() => setSihirbaz(true)} stil={{ marginTop: 14 }} />
+        <Yazi soluk boy={13} stil={{ marginTop: 14, marginBottom: 6 }}>Ya da hazır bir program seç</Yazi>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {SABLONLAR.map((s) => (
             <Chip key={s.id} onPress={() => sablonUygula(s)}>{`${s.ad} (${s.aciklama.replace('Haftada ', '').split(' ')[0]} gün)`}</Chip>
@@ -252,6 +333,17 @@ export default function Antrenman() {
           onSil={() => {
             planYaz(duzenle, null);
             setDuzenle(null);
+          }}
+        />
+      ) : null}
+      {sihirbaz ? (
+        <ProgramSihirbazi
+          yas={data.profil.yas}
+          ozel={ozel}
+          onKapat={() => setSihirbaz(false)}
+          onUygula={(p) => {
+            planTamamen(p);
+            setSihirbaz(false);
           }}
         />
       ) : null}

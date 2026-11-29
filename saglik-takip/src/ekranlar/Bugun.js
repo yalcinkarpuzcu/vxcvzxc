@@ -5,7 +5,9 @@ import { useVeri } from '../store';
 import { useTema, RENKLER } from '../theme';
 import { Kart, Yazi, Dugme, Chip, Bar, SayiModal } from '../ui';
 import { hazirlik } from '../hazirlik';
-import { gunAnahtar, uzunTarih } from '../dates';
+import { gunAnahtar, uzunTarih, haftaGunu } from '../dates';
+import { hareketAdi } from '../antrenmanlib';
+import { OGUN_ADLARI } from '../yemeklib';
 import * as S from '../streak';
 import { useNav } from '../nav';
 import { siraliNoktalar, trendHesapla, parseKg } from '../kilo';
@@ -209,6 +211,71 @@ function Ozet({ bugun }) {
   );
 }
 
+function AntrenmanKarti({ bugun }) {
+  const t = useTema();
+  const { data } = useVeri();
+  const { openSeans, sekmeAc } = useNav();
+  const plan = data.antrenman.plan[haftaGunu(bugun)];
+  if (!plan) return null;
+  const tamam = data.antrenman.seanslar.some((s) => s.gun === bugun && s.tur === 'agirlik');
+  const ozel = data.antrenman.ozelHareketler;
+  return (
+    <Kart>
+      <Pressable onPress={() => sekmeAc('antrenman')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ fontSize: 22, marginRight: 10 }}>🏋️</Text>
+          <View style={{ flex: 1 }}>
+            <Yazi soluk boy={12}>Bugünkü antrenman</Yazi>
+            <Yazi kalin boy={17}>{`${plan.ad} · ${plan.hareketler.length} hareket`}</Yazi>
+          </View>
+          {tamam ? <Text style={{ color: t.ana, fontWeight: '800' }}>✓ Yapıldı</Text> : null}
+        </View>
+        <Yazi soluk boy={13} stil={{ marginTop: 6 }} numberOfLines={2}>{plan.hareketler.map((x) => `${hareketAdi(x.hid, ozel)} ${x.set}×${x.tekrar}`).join(' · ')}</Yazi>
+      </Pressable>
+      {!tamam ? <Dugme baslik="Antrenmanı başlat" onPress={() => openSeans(plan)} stil={{ marginTop: 10 }} /> : null}
+    </Kart>
+  );
+}
+
+function OgunPlanKarti({ bugun }) {
+  const t = useTema();
+  const { data, planYenildiDegis } = useVeri();
+  const { sekmeAc } = useNav();
+  const liste = data.yemek.plan[bugun] || [];
+  if (!liste.length) return null;
+  const kcal = liste.reduce((a, k) => a + (k.kcal || 0), 0);
+  const yenen = liste.filter((k) => k.yenildi).length;
+  return (
+    <Kart>
+      <Pressable onPress={() => sekmeAc('beslenme')} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+        <Text style={{ fontSize: 22, marginRight: 10 }}>🍽️</Text>
+        <View style={{ flex: 1 }}>
+          <Yazi soluk boy={12}>Bugünkü öğün planı</Yazi>
+          <Yazi kalin boy={17}>{`${Math.round(kcal)} kcal · ${yenen}/${liste.length} yendi`}</Yazi>
+        </View>
+      </Pressable>
+      {['kahvalti', 'ogle', 'aksam', 'ara'].map((o) => {
+        const l = liste.filter((k) => k.ogun === o);
+        if (!l.length) return null;
+        return (
+          <View key={o} style={{ marginTop: 8 }}>
+            <Yazi soluk boy={12} kalin>{OGUN_ADLARI[o]}</Yazi>
+            {l.map((k) => (
+              <Pressable key={k.id} onPress={() => planYenildiDegis(bugun, k.id)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: k.yenildi ? t.ana : t.cizgi, backgroundColor: k.yenildi ? t.ana : 'transparent', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{k.yenildi ? '✓' : ''}</Text>
+                </View>
+                <Yazi boy={14} soluk={k.yenildi} stil={{ flex: 1 }} numberOfLines={1}>{k.ad}</Yazi>
+                <Yazi soluk boy={12}>{`${k.kcal} kcal`}</Yazi>
+              </Pressable>
+            ))}
+          </View>
+        );
+      })}
+    </Kart>
+  );
+}
+
 export default function Bugun() {
   const t = useTema();
   const insets = useSafeAreaInsets();
@@ -229,6 +296,8 @@ export default function Bugun() {
 
       <HazirlikKart bugun={bugun} />
       <Ozet bugun={bugun} />
+      <AntrenmanKarti bugun={bugun} />
+      <OgunPlanKarti bugun={bugun} />
 
       {data.habits.length === 0 ? (
         <Kart>

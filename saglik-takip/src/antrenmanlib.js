@@ -25,6 +25,15 @@ export const HAREKETLER = [
   { id: 'calf', ad: 'Baldır kaldırma', grup: 'Bacak' },
   { id: 'plank', ad: 'Plank (saniye)', grup: 'Karın' },
   { id: 'crunch', ad: 'Mekik', grup: 'Karın' },
+  { id: 'bsquat', ad: 'Squat (vücut ağırlığı)', grup: 'Bacak' },
+  { id: 'glutebridge', ad: 'Kalça köprüsü', grup: 'Bacak' },
+  { id: 'calfbw', ad: 'Baldır kaldırma (vücut ağırlığı)', grup: 'Bacak' },
+  { id: 'denge', ad: 'Tek ayak denge (saniye)', grup: 'Bacak' },
+  { id: 'pike', ad: 'Pike şınav', grup: 'Omuz' },
+  { id: 'superman', ad: 'Superman (sırt)', grup: 'Sırt' },
+  { id: 'chairdips', ad: 'Sandalye dips', grup: 'Kol' },
+  { id: 'birddog', ad: 'Bird-dog', grup: 'Karın' },
+  { id: 'mclimber', ad: 'Dağ tırmanışı (saniye)', grup: 'Karın' },
 ];
 
 const h = (hid, set, tekrar) => ({ hid, set, tekrar });

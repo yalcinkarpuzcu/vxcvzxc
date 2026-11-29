@@ -3,7 +3,8 @@ import { ScrollView, View, Text, Pressable, Modal, TextInput, Alert, Image, Acti
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bar, Bolum, SayiModal, useGiris } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bar, Bolum, SayiModal, Segment, useGiris } from '../ui';
+import OgunPlani from './OgunPlani';
 import { gunAnahtar, gunEkle, uzunTarih } from '../dates';
 import { analiz } from '../profil';
 import { siraliNoktalar, trendHesapla } from '../kilo';
@@ -270,6 +271,7 @@ export default function Beslenme() {
   const [menu, setMenu] = useState(null); // eklenecek öğün id'si
   const [mod, setMod] = useState(null); // elle | kayitli | foto
   const [kcalModal, setKcalModal] = useState(false);
+  const [bolum, setBolum] = useState('gunluk');
 
   const noktalar = siraliNoktalar(data.weights);
   const trend = trendHesapla(noktalar);
@@ -301,7 +303,11 @@ export default function Beslenme() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }}>
-      <Yazi kalin boy={28} stil={{ marginBottom: 6 }}>Beslenme</Yazi>
+      <Yazi kalin boy={28} stil={{ marginBottom: 12 }}>Beslenme</Yazi>
+      <Segment secenekler={[{ id: 'gunluk', ad: 'Günlük kayıt' }, { id: 'plan', ad: 'Öğün planı' }]} secili={bolum} onSec={setBolum} />
+      {bolum === 'plan' ? <OgunPlani /> : null}
+      {bolum === 'plan' ? null : (
+      <>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
         {ok('‹', () => gunDegis(-1))}
         <Yazi kalin boy={15} stil={{ minWidth: 170, textAlign: 'center' }}>{gun === bugun ? 'Bugün' : uzunTarih(gun)}</Yazi>
@@ -385,6 +391,8 @@ export default function Beslenme() {
       })}
 
       <Yazi soluk boy={11} stil={{ textAlign: 'center' }}>Fotoğraf ve kalori değerleri tahmindir; kesin ölçüm değildir.</Yazi>
+      </>
+      )}
 
       <Modal visible={!!menu && !mod} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable onPress={() => setMenu(null)} style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }}>

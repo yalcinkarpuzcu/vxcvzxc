@@ -12,7 +12,7 @@ const bos = () => ({
   settings: { hedefKilo: null, apiAnahtar: '', kcalHedef: null },
   profil: { yas: null, cinsiyet: null, boy: null, aktivite: 'hafif' },
   antrenman: { plan: {}, seanslar: [], ozelHareketler: [] },
-  yemek: { ogunler: {}, su: {}, kayitli: [] },
+  yemek: { ogunler: {}, su: {}, kayitli: [], plan: {} },
   saat: { gunler: {}, sonSenk: null, bagli: false },
 });
 
@@ -116,8 +116,48 @@ export function DataProvider({ children }) {
       ogunSil: (gun, id) =>
         setData((d) => {
           const og = { ...d.yemek.ogunler };
+          const silinen = (og[gun] || []).find((k) => k.id === id);
           og[gun] = (og[gun] || []).filter((k) => k.id !== id);
-          return { ...d, yemek: { ...d.yemek, ogunler: og } };
+          let plan = d.yemek.plan;
+          // Plandan gelen bir kaydı silersen plan kalemi tekrar "yenmedi" olur
+          if (silinen && silinen.planId && plan[gun]) plan = { ...plan, [gun]: plan[gun].map((x) => (x.id === silinen.planId ? { ...x, yenildi: false } : x)) };
+          return { ...d, yemek: { ...d.yemek, ogunler: og, plan } };
+        }),
+
+      // Öğün planı
+      planEkle: (gun, kalem) =>
+        setData((d) => ({ ...d, yemek: { ...d.yemek, plan: { ...d.yemek.plan, [gun]: [...(d.yemek.plan[gun] || []), { ...kalem, id: yeniId() }] } } })),
+      planSil: (gun, id) =>
+        setData((d) => ({ ...d, yemek: { ...d.yemek, plan: { ...d.yemek.plan, [gun]: (d.yemek.plan[gun] || []).filter((k) => k.id !== id) } } })),
+      planGunleriYaz: (gunler) =>
+        setData((d) => {
+          const plan = { ...d.yemek.plan };
+          for (const g of Object.keys(gunler)) {
+            const yenmis = (plan[g] || []).filter((k) => k.yenildi);
+            const yenmisOgun = new Set(yenmis.map((k) => k.ogun));
+            plan[g] = [...yenmis, ...gunler[g].filter((k) => !yenmisOgun.has(k.ogun)).map((k) => ({ ...k, id: yeniId() }))];
+          }
+          return { ...d, yemek: { ...d.yemek, plan } };
+        }),
+      planTemizle: (gunListesi) =>
+        setData((d) => {
+          const plan = { ...d.yemek.plan };
+          for (const g of gunListesi) plan[g] = (plan[g] || []).filter((k) => k.yenildi);
+          return { ...d, yemek: { ...d.yemek, plan } };
+        }),
+      planYenildiDegis: (gun, id) =>
+        setData((d) => {
+          const liste = d.yemek.plan[gun] || [];
+          const k = liste.find((x) => x.id === id);
+          if (!k) return d;
+          const og = { ...d.yemek.ogunler };
+          if (!k.yenildi) {
+            og[gun] = [...(og[gun] || []), { id: yeniId(), ogun: k.ogun, ad: k.ad, kcal: k.kcal, protein: k.protein, karb: k.karb, yag: k.yag, planId: k.id }];
+          } else {
+            og[gun] = (og[gun] || []).filter((x) => x.planId !== k.id);
+          }
+          const plan = { ...d.yemek.plan, [gun]: liste.map((x) => (x.id === id ? { ...x, yenildi: !x.yenildi } : x)) };
+          return { ...d, yemek: { ...d.yemek, plan, ogunler: og } };
         }),
       suYaz: (gun, n) =>
         setData((d) => ({ ...d, yemek: { ...d.yemek, su: { ...d.yemek.su, [gun]: Math.max(0, n) } } })),
