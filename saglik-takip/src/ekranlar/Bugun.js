@@ -3,7 +3,8 @@ import { ScrollView, View, Text, Pressable, TextInput, Keyboard } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema, RENKLER } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bar } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bar, SayiModal } from '../ui';
+import { hazirlik } from '../hazirlik';
 import { gunAnahtar, uzunTarih } from '../dates';
 import * as S from '../streak';
 import { useNav } from '../nav';
@@ -21,6 +22,7 @@ function Satir({ h, logs, bugun }) {
   const t = useTema();
   const { girdiYaz } = useVeri();
   const { openDetay } = useNav();
+  const [sayiModal, setSayiModal] = useState(false);
   const e = S.girdi(logs, h, bugun);
   const yapildi = S.yapildiMi(h, e);
   const izinli = S.izinliMi(e);
@@ -66,6 +68,25 @@ function Satir({ h, logs, bugun }) {
     </Pressable>
   );
 
+  const sayisalSatir = !h.hedef ? null : (
+    <View style={{ marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {adimBtn('−', () => {
+          const v = deger - adim;
+          girdiYaz(h.id, bugun, v <= 0 ? null : { d: 'y', v });
+        })}
+        <Pressable onPress={() => setSayiModal(true)} onLongPress={() => girdiYaz(h.id, bugun, S.tikla(h, e))} style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}>
+          <Yazi kalin boy={18} renk={yapildi ? h.renk : undefined}>{`${deger.toLocaleString('tr-TR')} / ${h.hedef.toLocaleString('tr-TR')} ${h.birim || ''}`}</Yazi>
+          <Yazi soluk boy={11}>sayıyı yazmak için dokun</Yazi>
+        </Pressable>
+        {adimBtn('+', () => girdiYaz(h.id, bugun, { d: 'y', v: deger + adim }))}
+      </View>
+      <View style={{ marginTop: 8 }}>
+        <Bar oran={deger / h.hedef} renk={h.renk} />
+      </View>
+    </View>
+  );
+
   return (
     <Kart stil={{ paddingVertical: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -78,24 +99,20 @@ function Satir({ h, logs, bugun }) {
             <Yazi soluk boy={13} numberOfLines={1}>{alt}</Yazi>
           </View>
         </Pressable>
-        {h.hedef ? (
-          <View style={{ alignItems: 'center', marginLeft: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {adimBtn('−', () => {
-                const v = deger - adim;
-                girdiYaz(h.id, bugun, v <= 0 ? null : { d: 'y', v });
-              })}
-              <Pressable onPress={() => girdiYaz(h.id, bugun, S.tikla(h, e))} style={{ minWidth: 64, alignItems: 'center' }}>
-                <Yazi kalin boy={16} renk={yapildi ? h.renk : undefined}>{`${deger}/${h.hedef}`}</Yazi>
-                <Yazi soluk boy={11}>{h.birim || ''}</Yazi>
-              </Pressable>
-              {adimBtn('+', () => girdiYaz(h.id, bugun, { d: 'y', v: deger + adim }))}
-            </View>
-          </View>
-        ) : (
-          daire
-        )}
+        {h.hedef ? (yapildi ? <Text style={{ color: h.renk, fontSize: 22, fontWeight: '800', marginLeft: 8 }}>✓</Text> : null) : daire}
       </View>
+      {h.hedef ? sayisalSatir : null}
+      <SayiModal
+        gorunur={sayiModal}
+        baslik={`${h.ikon} ${h.ad}: bugün kaç ${h.birim || 'adet'}?`}
+        deger={deger || ''}
+        birim={h.birim}
+        onKapat={() => setSayiModal(false)}
+        onKaydet={(v) => {
+          setSayiModal(false);
+          girdiYaz(h.id, bugun, v <= 0 ? null : { d: 'y', v });
+        }}
+      />
     </Kart>
   );
 }
@@ -139,6 +156,59 @@ function KiloKart({ bugun }) {
   );
 }
 
+function HazirlikKart({ bugun }) {
+  const t = useTema();
+  const { data } = useVeri();
+  const hz = hazirlik(data.saat.gunler, bugun, data.profil.yas);
+  if (!hz) return null;
+  const renk = { iyi: t.ana, orta: '#CA8A04', dusuk: '#EA580C', cokdusuk: t.tehlike }[hz.seviye];
+  return (
+    <Kart>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ width: 74, height: 74, borderRadius: 37, borderWidth: 6, borderColor: renk, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
+          <Yazi kalin boy={24}>{hz.skor}</Yazi>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Yazi kalin boy={16}>Bugünkü hazırlık</Yazi>
+          <Yazi soluk boy={13} stil={{ marginTop: 2 }}>{hz.oneri}</Yazi>
+        </View>
+      </View>
+      <View style={{ marginTop: 10 }}>
+        {hz.parcalar.map((p) => (
+          <View key={p.ad} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
+            <Yazi soluk boy={12}>{p.ad}</Yazi>
+            <Yazi soluk boy={12}>{p.metin}</Yazi>
+          </View>
+        ))}
+      </View>
+    </Kart>
+  );
+}
+
+function Ozet({ bugun }) {
+  const t = useTema();
+  const { data } = useVeri();
+  const { sekmeAc } = useNav();
+  const s = data.saat.gunler[bugun] || {};
+  const su = data.yemek.su[bugun] || 0;
+  const kcal = Math.round((data.yemek.ogunler[bugun] || []).reduce((a, k) => a + (k.kcal || 0), 0));
+  const kutular = [];
+  if (s.adim != null) kutular.push({ ik: '👣', d: s.adim.toLocaleString('tr-TR'), a: 'adım', sekme: 'vucut' });
+  kutular.push({ ik: '💧', d: String(su), a: 'bardak su', sekme: 'beslenme' });
+  kutular.push({ ik: '🍽️', d: String(kcal), a: 'kcal yenen', sekme: 'beslenme' });
+  return (
+    <View style={{ flexDirection: 'row', marginBottom: 12 }}>
+      {kutular.map((k, i) => (
+        <Pressable key={k.a} onPress={() => sekmeAc(k.sekme)} style={{ flex: 1, backgroundColor: t.kart, borderRadius: 14, padding: 12, alignItems: 'center', marginRight: i === kutular.length - 1 ? 0 : 8 }}>
+          <Text style={{ fontSize: 18 }}>{k.ik}</Text>
+          <Yazi kalin boy={17}>{k.d}</Yazi>
+          <Yazi soluk boy={11}>{k.a}</Yazi>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export default function Bugun() {
   const t = useTema();
   const insets = useSafeAreaInsets();
@@ -156,6 +226,9 @@ export default function Bugun() {
     >
       <Yazi soluk boy={14}>{uzunTarih(bugun)}</Yazi>
       <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Bugün</Yazi>
+
+      <HazirlikKart bugun={bugun} />
+      <Ozet bugun={bugun} />
 
       {data.habits.length === 0 ? (
         <Kart>

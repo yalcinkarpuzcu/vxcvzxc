@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, Modal, TextInput, KeyboardAvoidingView } from 'react-native';
 import { useTema } from './theme';
 
 export function Kart({ children, stil }) {
@@ -77,6 +77,80 @@ export function Bar({ oran, renk }) {
   return (
     <View style={{ height: 8, borderRadius: 4, backgroundColor: t.bos, overflow: 'hidden' }}>
       <View style={{ height: 8, width: `${Math.max(0, Math.min(1, oran)) * 100}%`, backgroundColor: renk || t.ana, borderRadius: 4 }} />
+    </View>
+  );
+}
+
+export function Segment({ secenekler, secili, onSec }) {
+  const t = useTema();
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: t.bos, borderRadius: 12, padding: 3, marginBottom: 14 }}>
+      {secenekler.map((s) => (
+        <Pressable key={s.id} onPress={() => onSec(s.id)} style={{ flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', backgroundColor: secili === s.id ? t.kart : 'transparent' }}>
+          <Text style={{ fontWeight: secili === s.id ? '800' : '500', color: secili === s.id ? t.yazi : t.soluk, fontSize: 14 }}>{s.ad}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export function useGiris() {
+  const t = useTema();
+  return { minWidth: 0, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 };
+}
+
+// Tek sayı girmek için küçük pencere
+export function SayiModal({ gorunur, baslik, deger, birim, ondalik, onKaydet, onKapat }) {
+  const t = useTema();
+  const [metin, setMetin] = React.useState('');
+  React.useEffect(() => {
+    if (gorunur) setMetin(deger != null ? String(deger) : '');
+  }, [gorunur]);
+  const v = parseFloat(String(metin).replace(',', '.'));
+  const gecerli = isFinite(v) && v >= 0;
+  return (
+    <Modal visible={gorunur} transparent animationType="fade" onRequestClose={onKapat}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 24 }}>
+        <View style={{ backgroundColor: t.kart, borderRadius: 18, padding: 18 }}>
+          <Text style={{ color: t.yazi, fontSize: 17, fontWeight: '800', marginBottom: 12 }}>{baslik}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TextInput
+              value={metin}
+              onChangeText={setMetin}
+              autoFocus
+              selectTextOnFocus
+              keyboardType={ondalik ? 'decimal-pad' : 'number-pad'}
+              style={{ flex: 1, minWidth: 0, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 22, fontWeight: '700' }}
+            />
+            {birim ? <Text style={{ color: t.soluk, fontSize: 16, marginLeft: 10 }}>{birim}</Text> : null}
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 16 }}>
+            <Dugme baslik="Vazgeç" dolu={false} renk={t.soluk} onPress={onKapat} stil={{ flex: 1, marginRight: 8 }} />
+            <Dugme baslik="Kaydet" onPress={() => gecerli && onKaydet(ondalik ? v : Math.round(v))} devre={!gecerli} stil={{ flex: 1 }} />
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// Yatay çubuk listesi için küçük dikey çubuk grafik
+export function Cubuklar({ veri, hedef, renk, yukseklik = 90, taban = 0 }) {
+  const t = useTema();
+  const maks = Math.max(taban + 1, hedef || 0, ...veri.map((v) => v.deger || 0));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: yukseklik + 34 }}>
+      {veri.map((v, i) => {
+        const h = v.deger != null ? Math.max(3, ((v.deger - taban) / (maks - taban)) * yukseklik) : 3;
+        const tamam = hedef && v.deger != null && v.deger >= hedef;
+        return (
+          <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={{ fontSize: 10, color: t.soluk, marginBottom: 2 }}>{v.metin != null ? v.metin : ''}</Text>
+            <View style={{ width: '60%', height: h, borderRadius: 4, backgroundColor: v.deger == null ? t.bos : tamam ? t.ana : renk || t.ana + '99' }} />
+            <Text style={{ fontSize: 10, color: t.soluk, marginTop: 4 }}>{v.etiket}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }

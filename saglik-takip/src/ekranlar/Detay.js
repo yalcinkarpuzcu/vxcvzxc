@@ -5,6 +5,7 @@ import { useVeri } from '../store';
 import { useTema } from '../theme';
 import { Kart, Yazi, Dugme, Bolum } from '../ui';
 import Isi from '../Isi';
+import Istatistik from '../Istatistik';
 import { gunAnahtar, uzunTarih, kisaTarih } from '../dates';
 import * as S from '../streak';
 import { useNav } from '../nav';
@@ -93,6 +94,9 @@ export default function Detay({ id }) {
             ))}
           </View>
         </Kart>
+
+        <Yazi kalin boy={18} stil={{ marginBottom: 10, marginTop: 4 }}>Hedefe uyum</Yazi>
+        <Istatistik habits={[h]} logs={data.logs} bugun={bugun} tekil />
 
         <Yazi soluk boy={12} stil={{ textAlign: 'center' }}>{`Oluşturuldu: ${h.olusturma ? kisaTarih(h.olusturma) : '-'}`}</Yazi>
       </ScrollView>

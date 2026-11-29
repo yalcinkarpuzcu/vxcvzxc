@@ -6,6 +6,7 @@ import { useTema, RENKLER, IKONLAR } from '../theme';
 import { Kart, Yazi, Dugme, Chip, Bolum } from '../ui';
 import { GUN_KISA, saatYaz } from '../dates';
 import { useNav } from '../nav';
+import { KAYNAKLAR } from '../otomatik';
 
 function Adimci({ deger, onDeger, min, max, adim = 1, goster }) {
   const t = useTema();
@@ -40,13 +41,17 @@ export default function Editor({ id }) {
   const [hedef, setHedef] = useState(mevcut && mevcut.hedef ? String(mevcut.hedef) : '8');
   const [birim, setBirim] = useState(mevcut ? mevcut.birim || '' : 'bardak');
   const [bildirim, setBildirim] = useState(mevcut ? !!mevcut.hatirlatici : false);
+  const [otoAcik, setOtoAcik] = useState(mevcut ? !!mevcut.otomatik : false);
+  const [otoKaynak, setOtoKaynak] = useState(mevcut && mevcut.otomatik ? mevcut.otomatik.kaynak : 'adim');
+  const [otoEsik, setOtoEsik] = useState(mevcut && mevcut.otomatik && mevcut.otomatik.esik ? String(mevcut.otomatik.esik) : '');
   const ilkSaat = mevcut && mevcut.hatirlatici ? mevcut.hatirlatici.split(':').map(Number) : [9, 0];
   const [saat, setSaat] = useState(ilkSaat[0]);
   const [dakika, setDakika] = useState(ilkSaat[1]);
 
   const hedefSayi = parseInt(hedef, 10);
+  const esikSayi = parseFloat(String(otoEsik).replace(',', '.')) || KAYNAKLAR[otoKaynak].varsayilan;
   const gecerli =
-    ad.trim().length > 0 && (tur !== 'gunler' || gunler.length > 0) && (!miktar || (isFinite(hedefSayi) && hedefSayi > 0));
+    ad.trim().length > 0 && (tur !== 'gunler' || gunler.length > 0) && (!miktar || (isFinite(hedefSayi) && hedefSayi > 0)) && (!otoAcik || esikSayi > 0);
 
   const kaydet = () => {
     if (!gecerli) return;
@@ -60,6 +65,7 @@ export default function Editor({ id }) {
       hedef: miktar ? hedefSayi : null,
       birim: miktar ? birim.trim() : '',
       hatirlatici: bildirim ? saatYaz(saat, dakika) : null,
+      otomatik: otoAcik ? { kaynak: otoKaynak, esik: esikSayi } : null,
     };
     if (mevcut) habitGuncelle(mevcut.id, alanlar);
     else habitEkle(alanlar);
@@ -166,6 +172,34 @@ export default function Editor({ id }) {
             <View style={{ flexDirection: 'row', marginTop: 12 }}>
               <TextInput value={hedef} onChangeText={setHedef} keyboardType="number-pad" placeholder="Hedef" placeholderTextColor={t.soluk} style={[girdi, { width: 100, marginRight: 10 }]} />
               <TextInput value={birim} onChangeText={setBirim} placeholder="Birim (bardak, sayfa…)" placeholderTextColor={t.soluk} style={[girdi, { flex: 1 }]} maxLength={14} />
+            </View>
+          ) : null}
+        </Kart>
+
+        <Kart>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Yazi kalin boy={16}>Saatten otomatik doldur</Yazi>
+              <Yazi soluk boy={13}>Redmi Watch verisi hedefi tutturunca kendiliğinden işaretlenir</Yazi>
+            </View>
+            <Switch value={otoAcik} onValueChange={setOtoAcik} trackColor={{ true: t.ana }} />
+          </View>
+          {otoAcik ? (
+            <View style={{ marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {Object.keys(KAYNAKLAR).map((k) => (
+                  <Chip key={k} secili={otoKaynak === k} onPress={() => setOtoKaynak(k)}>{KAYNAKLAR[k].ad}</Chip>
+                ))}
+              </View>
+              {miktar ? (
+                <Yazi soluk boy={13}>{`Miktar hedefin (${hedef || '?'}) eşik olarak kullanılır; ölçülen değer günlük kayda yazılır.`}</Yazi>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <TextInput value={otoEsik} onChangeText={setOtoEsik} keyboardType="decimal-pad" placeholder={String(KAYNAKLAR[otoKaynak].varsayilan)} placeholderTextColor={t.soluk} style={[girdi, { width: 110, marginRight: 10 }]} />
+                  <Yazi soluk boy={14}>{`${KAYNAKLAR[otoKaynak].birim} ve üstü yapıldı sayılır`}</Yazi>
+                </View>
+              )}
+              <Yazi soluk boy={12} stil={{ marginTop: 8 }}>Otomatik işaretlenen günü elle değiştirirsen senin değerin korunur. Önce Vücut → Saat bölümünden Health Connect'e bağlan.</Yazi>
             </View>
           ) : null}
         </Kart>

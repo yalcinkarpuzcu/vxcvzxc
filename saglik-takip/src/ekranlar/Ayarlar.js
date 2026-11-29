@@ -9,13 +9,14 @@ import { testBildirimi, hatirlaticilariPlanla } from '../notif';
 export default function Ayarlar() {
   const t = useTema();
   const insets = useSafeAreaInsets();
-  const { data, hepsiniDegistir, sifirla } = useVeri();
+  const { data, hepsiniDegistir, sifirla, ayarYaz } = useVeri();
+  const [anahtar, setAnahtar] = useState(data.settings.apiAnahtar || '');
   const [yapistir, setYapistir] = useState('');
   const [mesaj, setMesaj] = useState('');
 
   const yedekAl = async () => {
     try {
-      await Share.share({ title: 'Sağlık Takip yedeği', message: JSON.stringify(data) });
+      await Share.share({ title: 'Sağlık Takip yedeği', message: JSON.stringify({ ...data, settings: { ...data.settings, apiAnahtar: '' } }) });
     } catch (e) {}
   };
 
@@ -87,12 +88,27 @@ export default function Ayarlar() {
       </Kart>
 
       <Kart>
-        <Bolum>Yakında</Bolum>
-        <Yazi soluk boy={14}>Akıllı saat verisi (adım, uyku, nabız, SpO2, antrenman), egzersiz programı ve yemek fotoğrafından kalori tahmini sonraki sürümlerde eklenecek.</Yazi>
+        <Bolum>Fotoğraf analizi (Claude)</Bolum>
+        <Yazi soluk boy={13} stil={{ marginBottom: 10 }}>Beslenme → Ekle → Fotoğrafla kalori hesapla özelliği için kendi Anthropic API anahtarını gir. Anahtar yalnızca bu telefonda saklanır, yedeğe girmez ve sadece api.anthropic.com'a gönderilir. Her fotoğraf analizi API hesabından küçük bir ücret keser; anahtarını başkasıyla paylaşma.</Yazi>
+        <TextInput
+          value={anahtar}
+          onChangeText={setAnahtar}
+          placeholder="sk-ant-..."
+          placeholderTextColor={t.soluk}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={{ minWidth: 0, backgroundColor: t.bos, color: t.yazi, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15 }}
+        />
+        <View style={{ flexDirection: 'row', marginTop: 10 }}>
+          <Dugme baslik="Kaydet" onPress={() => { ayarYaz({ apiAnahtar: anahtar.trim() }); setMesaj(anahtar.trim() ? 'API anahtarı kaydedildi.' : 'API anahtarı silindi.'); }} stil={{ flex: 1, marginRight: 8 }} />
+          {data.settings.apiAnahtar ? <Dugme baslik="Sil" dolu={false} renk={t.tehlike} onPress={() => { setAnahtar(''); ayarYaz({ apiAnahtar: '' }); setMesaj('API anahtarı silindi.'); }} /> : null}
+        </View>
+        <Yazi soluk boy={12} stil={{ marginTop: 8 }}>{data.settings.apiAnahtar ? 'Durum: anahtar kayıtlı ✓' : 'Durum: anahtar yok. console.anthropic.com adresinden alabilirsin.'}</Yazi>
       </Kart>
 
       <Dugme baslik="Tüm veriyi sil" dolu={false} renk={t.tehlike} onPress={hepsiniSil} />
-      <Yazi soluk boy={12} stil={{ textAlign: 'center', marginTop: 16 }}>Sağlık Takip · sürüm 1.0.0</Yazi>
+      <Yazi soluk boy={12} stil={{ textAlign: 'center', marginTop: 16 }}>Sağlık Takip · sürüm 1.1.0</Yazi>
     </ScrollView>
   );
 }

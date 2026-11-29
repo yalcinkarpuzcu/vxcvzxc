@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme } from '../ui';
+import { Kart, Yazi, Dugme, Segment } from '../ui';
+import Istatistik from '../Istatistik';
 import { gunAnahtar } from '../dates';
 import * as S from '../streak';
 import { useNav } from '../nav';
@@ -14,12 +15,16 @@ export default function Aliskanliklar() {
   const { data } = useVeri();
   const { openDetay, openEditor } = useNav();
   const bugun = gunAnahtar();
+  const [bolum, setBolum] = useState('liste');
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }}>
       <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Alışkanlıklar</Yazi>
+      <Segment secenekler={[{ id: 'liste', ad: 'Liste' }, { id: 'istatistik', ad: 'İstatistik' }]} secili={bolum} onSec={setBolum} />
 
-      {data.habits.length === 0 ? (
+      {bolum === 'istatistik' ? (
+        data.habits.length ? <Istatistik habits={data.habits} logs={data.logs} bugun={bugun} /> : <Kart><Yazi soluk>Önce bir alışkanlık ekle.</Yazi></Kart>
+      ) : data.habits.length === 0 ? (
         <Kart>
           <Yazi soluk>Henüz alışkanlık yok.</Yazi>
         </Kart>
@@ -53,7 +58,7 @@ export default function Aliskanliklar() {
         })
       )}
 
-      <Dugme baslik="+ Yeni alışkanlık" onPress={() => openEditor(null)} stil={{ marginTop: 4 }} />
+      {bolum === 'liste' ? <Dugme baslik="+ Yeni alışkanlık" onPress={() => openEditor(null)} stil={{ marginTop: 4 }} /> : null}
     </ScrollView>
   );
 }

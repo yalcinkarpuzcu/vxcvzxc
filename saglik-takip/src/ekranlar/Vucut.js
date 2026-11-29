@@ -3,7 +3,9 @@ import { ScrollView, View, Text, Pressable, TextInput, Keyboard, Alert } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useVeri } from '../store';
 import { useTema } from '../theme';
-import { Kart, Yazi, Dugme, Chip, Bolum } from '../ui';
+import { Kart, Yazi, Dugme, Chip, Bolum, Segment } from '../ui';
+import Saat from './Saat';
+import Analiz from './Analiz';
 import KiloGrafik from '../KiloGrafik';
 import { gunAnahtar, gunEkle, uzunTarih, kisaTarih } from '../dates';
 import { siraliNoktalar, trendHesapla, parseKg, tahmin } from '../kilo';
@@ -14,9 +16,8 @@ const ARALIKLAR = [
   { ad: 'Tümü', gun: null },
 ];
 
-export default function Vucut() {
+function Kilo() {
   const t = useTema();
-  const insets = useSafeAreaInsets();
   const { data, kiloYaz, ayarYaz } = useVeri();
   const bugun = gunAnahtar();
   const [gun, setGun] = useState(bugun);
@@ -73,9 +74,7 @@ export default function Vucut() {
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Vücut</Yazi>
-
+    <View>
       <Kart>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
           {ok('‹', () => gunDegis(gunEkle(gun, -1)))}
@@ -156,6 +155,19 @@ export default function Vucut() {
             ))}
         </Kart>
       ) : null}
+    </View>
+  );
+}
+
+export default function Vucut() {
+  const t = useTema();
+  const insets = useSafeAreaInsets();
+  const [bolum, setBolum] = useState('kilo');
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <Yazi kalin boy={28} stil={{ marginBottom: 14 }}>Vücut</Yazi>
+      <Segment secenekler={[{ id: 'kilo', ad: 'Kilo' }, { id: 'saat', ad: 'Saat' }, { id: 'analiz', ad: 'Analiz' }]} secili={bolum} onSec={setBolum} />
+      {bolum === 'kilo' ? <Kilo /> : bolum === 'saat' ? <Saat /> : <Analiz />}
     </ScrollView>
   );
 }
